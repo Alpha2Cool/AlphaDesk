@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlphaDesk · 多市场指数研判终端</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="titlebar">
+    <div class="brand">
+      <div class="mark">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M3 17l5-6 4 4 9-9" stroke="#d9b36b" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M3 20.5h18" stroke="#d9b36b" stroke-width="1" opacity=".35"/>
+          <circle cx="8" cy="11" r="1.4" fill="#d9b36b"/>
+          <circle cx="16" cy="6" r="1.4" fill="#d9b36b"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">Alpha<b>Desk</b></div>
+        <div class="brand-sub">MULTI-MARKET INDEX TERMINAL</div>
+      </div>
+    </div>
+    <div class="tb-drag pywebview-drag-region"></div>
+    <div class="tb-right">
+      <div class="status" id="syncStatus" data-tip="data"><i></i><span id="syncText">数据已同步</span></div>
+      <div class="clock" id="clock">--:--:--</div>
+      <button class="icon-btn" id="btnRefresh" data-tip="refresh" title="刷新行情">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>
+        </svg>
+      </button>
+      <div class="win-controls" id="winControls"></div>
+    </div>
+  </header>
+
+  <div class="body">
+
+    <!-- 左侧指数列表 -->
+    <aside class="rail">
+      <div class="rail-head">
+        <div class="rail-title">Watchlist · 指数池</div>
+        <div class="seg" id="marketTabs">
+          <button data-market="A股" class="on">A 股</button>
+          <button data-market="港股">港股</button>
+          <button data-market="美股">美股</button>
+        </div>
+      </div>
+      <div class="index-list" id="indexList"></div>
+      <div class="rail-foot">
+        <div class="temp-card" data-tip="temp">
+          <div class="temp-top">
+            <span>市场综合温度</span>
+            <span class="temp-score" id="tempScore">--</span>
+          </div>
+          <div class="temp-bar"><i id="tempBar" style="width:0%"></i></div>
+          <div class="temp-note" id="tempNote">等待数据…</div>
+        </div>
+        <div class="data-note" id="dataNote">数据区间 —<br>数据源 东方财富 · 日线</div>
+      </div>
+    </aside>
+
+    <!-- 中间主区 -->
+    <main class="main">
+      <section class="quote">
+        <div>
+          <div class="q-name" id="qName">—</div>
+          <div class="q-code"><span id="qCode">—</span> <span class="tag" id="qMarket" style="margin-left:6px">—</span></div>
+        </div>
+        <div>
+          <div class="q-price" id="qPrice">—</div>
+          <div class="q-delta" id="qDelta">—</div>
+        </div>
+        <div class="q-stats" id="qStats"></div>
+      </section>
+
+      <section class="card chart-card">
+        <div class="card-head">
+          <div class="card-title">价格结构 <i id="chartRangeHint">—</i></div>
+          <div class="seg small" id="spanTabs">
+            <button data-span="5y">近 5 年</button>
+            <button data-span="10y" class="on">近 10 年</button>
+            <button data-span="all">全部</button>
+          </div>
+          <div class="spacer"></div>
+          <button class="chip on" data-overlay="ma" data-tip="overlay_ma"><span class="dot" style="color:#e6c07c"></span>均线</button>
+          <button class="chip on" data-overlay="boll" data-tip="overlay_boll"><span class="dot" style="color:#8fa4c9"></span>布林带</button>
+          <button class="chip on" data-overlay="lines" data-tip="overlay_lines"><span class="dot" style="color:#f0545a"></span>预警线</button>
+        </div>
+        <div class="chart-wrap"><div id="mainChart"></div></div>
+        <div class="sub-head">
+          <div class="tabs" id="subTabs">
+            <button data-sub="macd" class="on">MACD</button>
+            <button data-sub="rsi">RSI</button>
+            <button data-sub="kdj">KDJ</button>
+            <button data-sub="vol">量能</button>
+            <button data-sub="atr">ATR / 波动</button>
+          </div>
+          <div class="sub-hint" id="subHint"></div>
+        </div>
+        <div class="sub-wrap"><div id="subChart"></div></div>
+        <div class="chart-foot">
+          <span class="lg"><i style="background:#f0545a"></i>上涨</span>
+          <span class="lg"><i style="background:#12b981"></i>下跌</span>
+          <span class="lg"><i style="background:#e6c07c"></i>MA20</span>
+          <span class="lg"><i style="background:#8fa4c9"></i>布林带</span>
+          <span class="lg"><i style="background:#f0545a"></i>预警线 / 触发点</span>
+          <span style="margin-left:auto">Ctrl + 滚轮缩放 · 拖拽平移 · 悬停查看逐日指标</span>
+        </div>
+      </section>
+
+      <section class="card fc-card">
+        <div class="card-head">
+          <div class="card-title">走势外推 <i>多模型滚动回测加权 · 概率区间</i></div>
+          <div class="seg small" id="fcTabs">
+            <button data-h="5">5 日</button>
+            <button data-h="20" class="on">20 日</button>
+            <button data-h="60">60 日</button>
+          </div>
+          <div class="spacer"></div>
+          <button class="chip" id="btnModelInfo" data-tip="models">模型明细</button>
+        </div>
+        <div class="fc-body">
+          <div class="fc-chart"><div id="fcChart"></div></div>
+          <div class="fc-stats" id="fcStats"></div>
+        </div>
+      </section>
+
+      <section class="card macro-card">
+        <div class="card-head">
+          <div class="card-title">跨资产联动 <i id="macroHint">黄金 · 原油 · 铜 · VIX · 美债，起点归一化为 100</i></div>
+          <div class="spacer"></div>
+          <span class="tag" id="macroRegime" data-tip="cross_how">—</span>
+          <button class="chip" id="btnCrossWhy" data-tip="cross_why">驱动因子</button>
+        </div>
+        <div class="macro-wrap"><div id="macroChart" data-tip="macro_chart"></div></div>
+        <div class="macro-foot">
+          <span class="lg"><i style="background:#e6c07c"></i>黄金</span>
+          <span class="lg"><i style="background:#f0545a"></i>原油</span>
+          <span class="lg"><i style="background:#c98b5a"></i>铜</span>
+          <span class="lg"><i style="background:#7ea7ff"></i>VIX</span>
+          <span class="lg"><i style="background:#a389ff"></i>10Y 美债</span>
+          <span id="macroStale" style="margin-left:auto">—</span>
+        </div>
+      </section>
+
+      <section class="card breadth-card">
+        <div class="card-head">
+          <div class="card-title">市场宽度 · TRIN <i id="brHint">阿姆斯指数 · 核心指数样本</i></div>
+          <div class="spacer"></div>
+          <span class="tag" id="brTrin" data-tip="ind_trin">—</span>
+          <button class="chip" id="btnBreadthWhy" data-tip="breadth_how">读数解释</button>
+        </div>
+        <div class="br-wrap"><div id="brChart" data-tip="breadth_chart"></div></div>
+        <div class="br-foot">
+          <span class="lg"><i style="background:#e6c07c"></i>TRIN 日线</span>
+          <span class="lg"><i style="background:#7ea7ff"></i>TRIN 10 日均</span>
+          <span class="lg"><i style="background:rgba(18,185,129,.55)"></i>净广度 20 日均</span>
+          <span id="brSnap" style="margin-left:auto" data-tip="br_snap">—</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- 右侧研判 -->
+    <aside class="inspector">
+
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">综合研判 <i>多因子加权评分</i></div>
+          <div class="spacer"></div>
+          <span class="tag" id="verdictUpdated">—</span>
+        </div>
+        <div class="verdict-body">
+          <div class="v-top">
+            <div class="ring" id="scoreRing"><b id="scoreNum">—</b><span>SCORE</span></div>
+            <div class="v-meta">
+              <div class="v-label" id="verdictLabel">—</div>
+              <div class="v-note" id="verdictNote">—</div>
+              <div class="v-note" style="margin-top:6px;font-size:10px" data-tip="score_how">评分由 趋势 / 动量 / 位置 / 波动 / 量能 / 跨资产 / 宽度 七维加权 ↗</div>
+            </div>
+          </div>
+          <ul class="v-reasons" id="verdictReasons"></ul>
+          <div class="v-risk" id="verdictRisk"></div>
+        </div>
+      </section>
+
+      <section class="card cross-card">
+        <div class="card-head">
+          <div class="card-title">跨资产环境 <i>12 条序列</i></div>
+          <div class="spacer"></div>
+          <span class="tag" id="crossScoreTag" data-tip="cross_how">—</span>
+        </div>
+        <div class="cross-body">
+          <div class="regime-head">
+            <span class="rg-label" id="rgLabel">—</span>
+            <span class="rg-score" id="rgScore">—</span>
+          </div>
+          <div class="regime-scale"><i id="rgMark"></i></div>
+          <div class="rg-note" id="rgNote">—</div>
+          <div class="cross-list" id="crossList"></div>
+          <div class="rg-drivers" id="rgDrivers"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">指标矩阵 <i>悬停查看释义与用法</i></div>
+        </div>
+        <div class="metrics-body" id="metricsBody"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="card-title">预警中心 <i>阈值可调 · 实时判定</i></div>
+          <div class="spacer"></div>
+          <span class="tag" id="alertCount">0</span>
+        </div>
+        <div class="alerts-body">
+          <div id="ruleList"></div>
+          <div class="section-label">自定义预警线</div>
+          <div class="al-tools">
+            <input id="linePrice" placeholder="价位，例如 3600" data-tip="line_input">
+            <button class="btn-s" id="btnAddLine">添加</button>
+          </div>
+          <div class="line-sugg" id="lineSuggest"></div>
+          <div class="line-list" id="lineList"></div>
+          <div class="section-label">最近触发</div>
+          <div id="eventList" class="ev-list"></div>
+        </div>
+      </section>
+
+    </aside>
+  </div>
+
+  <footer class="statusbar">
+    <span id="sbSource">数据源 · 东方财富日线</span>
+    <span id="sbAuto" data-tip="auto">自动更新 · 盘中每 5 分钟</span>
+    <span id="sbRange">—</span>
+    <span id="sbRows">—</span>
+    <div class="right">
+      <span>技术指标 12 项 · 跨资产 12 条 · 宽度 3 市场 · 预警规则 15 条</span>
+      <span>仅供研究，不构成投资建议</span>
+    </div>
+  </footer>
+</div>
+
+<div class="tip" id="tip"></div>
+<div class="loading" id="loading"><div class="box"><div class="spinner"></div><span id="loadingText">正在加载行情…</span></div></div>
+
+<script src="vendor/echarts.min.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
