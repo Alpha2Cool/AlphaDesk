@@ -22,6 +22,52 @@ python main.py
 界面右上角为数据状态与手动刷新按钮。界面截图见 `docs/preview.png`（默认视图）与
 `docs/preview-scroll.png`（向下滚动后的跨资产联动面板）、`docs/preview-breadth.png`（市场宽度 / TRIN）。
 
+## 运行环境
+
+**必需条件**
+
+| 项目 | 要求 | 说明 |
+|---|---|---|
+| 操作系统 | Windows 10 / 11（64 位） | 主支持平台；窗口定位、`启动 AlphaDesk.bat` 都按 Windows 写 |
+| Python | 3.9 及以上（本机实测 **3.13.16**） | 唯一硬依赖；用 f-string、`datetime.fromisoformat`，没有 3.10+ 专属语法 |
+| SQLite | Python 自带 `sqlite3` 模块（本机 3.53.1） | 行情库 `data/market.db`，无需单独安装 |
+| 浏览器 | Microsoft Edge（Chromium 内核） | 默认用 `msedge.exe --app` 无地址栏窗口；找不到 Edge 时退回系统默认浏览器标签页 |
+| 屏幕分辨率 | ≥ 1280 × 760，建议 1920 × 1080 | 窗口按屏幕 **92%** 尺寸居中，低于 1280 宽会显拥挤 |
+| 磁盘 | 约 20 MB 起（现库 8.9 MB） | `market.db` 随每日追加缓慢增长，另加截图与前端资源 |
+| 网络 | 仅刷新数据时需外网，看图离线可用 | 需访问东财 / 腾讯 / 新浪 / CBOE / 美国财政部；出网用 80/443 |
+| 本地端口 | `127.0.0.1:8765`（被占用自动 +1） | 只监听回环地址，不对外暴露，无需管理员权限 |
+| 权限 | 普通用户即可 | 不装服务、不改注册表；若开防火墙提示，允许本机 Python 监听即可 |
+
+**第三方库：零个**
+
+后端只使用 Python 标准库，`pip install -r requirements.txt` 这一步可以跳过（项目里也没有该文件）：
+
+| 用途 | 用到的标准库 |
+|---|---|
+| HTTP 客户端（抓行情） | `urllib.request`、`urllib.parse`、`json` |
+| 本地服务 | `http.server`（`ThreadingHTTPServer`） |
+| 存储 | `sqlite3`、`threading`（内存缓存 + 写锁） |
+| 指标与统计 | `math`、`statistics`（`pstdev`、`mean`、`NormalDist`）、`bisect` |
+| 调度与时间 | `time`、`datetime`、`threading` |
+| 窗口与系统 | `ctypes`（取屏幕尺寸）、`subprocess`（启动 Edge）、`webbrowser`（兜底） |
+
+**前端资源**：ECharts **5.6.0**，已放在 `web/vendor/echarts.min.js`（约 1 MB，Apache-2.0），
+页面用本地相对路径引用，不走 CDN，因此断网也能渲染图表。
+
+**唯一可选项：pywebview（原生窗口，默认关闭）**
+
+```
+pip install pywebview        # 仅在需要原生窗口时安装，且需 WebView2 运行时
+set ALPHADESK_WEBVIEW=1      # 启动时才会走 pywebview
+```
+
+默认不用它，是因为 Windows 上 WebView2 的 COM 消息循环会长时间占住 GIL，把本地接口拖到
+20 秒级（详见 `系统设计与指标算法.md` 的并发策略与下文「说明」一节）。Edge `--app` 窗口观感
+接近原生客户端且不占 GIL，所以作为默认方案。
+
+**非 Windows 平台**：代码里的窗口逻辑会退化为 `webbrowser.open(url)`，服务与所有指标计算照常
+可用（`python main.py` 后手动开 `http://127.0.0.1:8765/`），但不会自动弹出应用窗口。
+
 ## 功能
 
 - **指数池**：上证、深证、沪深300、中证500、创业板、恒生、恒生科技、道指、纳指、标普500
