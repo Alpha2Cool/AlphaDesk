@@ -264,16 +264,17 @@ def _breadth_signals(market, row, samples=None):
     ]
 
 
-def _breadth_reason(market, row, samples=None):
+def _breadth_reason(market, row, samples=None, source="sample"):
     if not row:
         return "宽度序列不足，暂不纳入判断"
     t, ab = row.get("trin10") or row.get("trin"), row.get("above")
     txt = f"市场宽度（{market}）"
     if t is not None:
-        txt += f" TRIN 10 日 {t:.2f}，" + ("量能偏向下跌股" if t > 1.05 else "量能偏向上涨股" if t < 0.95 else "量能分布均衡")
+        prefix = f"全市场 {samples} 只 TRIN" if (source == "full" and samples) else "TRIN"
+        txt += f" {prefix} 10 日 {t:.2f}，" + ("量能偏向下跌股" if t > 1.05 else "量能偏向上涨股" if t < 0.95 else "量能分布均衡")
     if ab is not None:
         txt += f"；{ab:.0f}% 的核心指数站在 MA20 上方"
-        if samples:
+        if samples and source != "full":
             txt += f"（样本 {samples} 个）"
     return txt
 
@@ -322,7 +323,7 @@ def analysis(code, horizon=20):
     if cx:
         cross_payload = {"items": cx["items"], "regime": cx["regime"]}
     reasons.append(_cross_reason(cx))
-    reasons.append(_breadth_reason(market, brow, samples))
+    reasons.append(_breadth_reason(market, brow, samples, (bser or {}).get("source", "sample")))
     if cx and cx["regime"]["label"] == "避险":
         risks.insert(0, "跨资产环境转为避险（" + "、".join(
             d0["name"] for d0 in cx["regime"]["drivers"] if d0["score"] < 40) + "），权益承压概率上升")

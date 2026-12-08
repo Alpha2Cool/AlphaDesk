@@ -66,6 +66,18 @@ def boot_macro():
         log(traceback.format_exc())
 
 
+def _breadth_catchup():
+    """启动时补全市场宽度的最新一天（沪深 / 港股），后台跑，不挡界面。"""
+    from app import fullbreadth
+    s = fullbreadth.stats()
+    for mk, idx in (("A", "000001"), ("HK", "HSI")):
+        last_full = (s.get(mk) or {}).get("到")
+        last_idx = store.last_date(idx)
+        if last_idx and (not last_full or last_full < last_idx):
+            threading.Thread(target=fullbreadth.daily, args=(mk,), daemon=True,
+                             name=f"breadth-boot-{mk}").start()
+
+
 def boot_background():
     """单线程序列化启动：先用本地库把界面渲染出来，再去抓网上的新数据。
 
@@ -73,11 +85,20 @@ def boot_background():
     所以启动阶段只留这一条后台链路。
     """
     try:
+        from app import fullbreadth
+        fullbreadth.init()
+    except Exception:
+        log(traceback.format_exc())
+    try:
         feed.ensure_data()
     except Exception:
         log(traceback.format_exc())
     warm()
     boot_macro()
+    try:
+        _breadth_catchup()
+    except Exception:
+        log(traceback.format_exc())
 
 
 def screen_box():

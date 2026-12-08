@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """市场宽度与阿姆斯指数（TRIN / Arms Index）。
 
-历史序列：以各市场的核心指数为样本，逐日统计上涨/下跌家数、按 20 日相对量加权的
-上涨/下跌量能，得到 TRIN、TRIN10、ADR、净广度与 MA20 上方比例（可回溯 10 年）。
-
-实时读数：A 股可额外抓全市场（约 6000 只）的当日涨跌家数与成交额，得到官方口径的
-全市场 TRIN 快照，按日写入 data/breadth.json 逐日累积。
+历史序列：优先用**全市场逐股聚合**（app/fullbreadth.py，沪深约 5200 只、港股约 2600 只，
+逐日统计真实涨/跌家数与涨/跌成交量，与 NYSE 官方 Arms 口径一致）。
+没有逐股数据时（美股）退回核心指数样本口径，界面会标明「样本 / 全市场」。
+MA20 上方比例始终用核心指数样本（逐股 MA20 不在按日聚合表里）。
 """
+import datetime
 import json
 import os
 import threading
@@ -167,8 +167,46 @@ def market_series(market):
            "trin10": [round(x, 3) if x is not None else None for x in trin10],
            "adr": [round(x, 3) for x in adr],
            "ad_line": cum, "net": net, "above_ma20": above, "samples": total_idx,
-           "updated": dates[-1]}
+           "updated": dates[-1], "source": "sample"}
+    out = _merge_full(market, out)
     _cache[key] = out
+    return out
+
+
+def _merge_full(market, sample):
+    """用全市场逐股聚合（fullbreadth）替换样本口径的 TRIN/ADR/净广度。
+
+    只有 A 股 / 港股有全市场逐股数据；美股（NYSE 全市场量能拿不到）继续用样本口径。
+    above_ma20 仍来自样本指数（全市场口径需要逐股 MA20，按日聚合表里没有）。
+    """
+    if market not in ("A股", "港股"):
+        return sample
+    try:
+        from . import fullbreadth
+        full = fullbreadth.series("A" if market == "A股" else "HK", days=1600)
+    except Exception:
+        return sample
+    if not full or len(full["dates"]) < 60:
+        return sample
+    try:
+        gap = abs((datetime.date.fromisoformat(full["dates"][-1])
+                   - datetime.date.fromisoformat(sample["updated"])).days)
+    except Exception:
+        gap = 0
+    if gap > 20:
+        return sample
+    above_map = {d: a for d, a in zip(sample["dates"], sample["above_ma20"])}
+    out = dict(sample)
+    out.update({
+        "dates": full["dates"],
+        "adv": full["adv"], "dec": full["dec"], "flat": full["flat"],
+        "trin": full["trin"], "trin10": full["trin10"], "adr": full["adr"],
+        "ad_line": full["ad_line"], "net": full["net"],
+        "above_ma20": [above_map.get(d) for d in full["dates"]],
+        "samples": full["n"],
+        "source": "full",
+        "updated": full["dates"][-1],
+    })
     return out
 
 
@@ -342,9 +380,12 @@ def payload(code, days=1300):
         "trin": s["trin"][start:], "trin10": s["trin10"][start:],
         "above": s["above_ma20"][start:], "net": s["net"][start:],
         "ad_line": s["ad_line"][start:],
+        "adv": s["adv"][start:], "dec": s["dec"][start:],
         "latest": latest(market), "score": score(market),
         "snapshot": snap,
-        "content": "指数样本", "span": [s["dates"][start], s["dates"][-1]],
+        "source": s.get("source", "sample"),
+        "content": "全市场" if s.get("source") == "full" else "指数样本",
+        "span": [s["dates"][start], s["dates"][-1]],
     }
 
 

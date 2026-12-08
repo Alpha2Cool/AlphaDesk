@@ -70,11 +70,11 @@ const TIPS = {
   mx_GVZ: { t: 'GVZ 黄金波动率', b: '黄金期权的隐含波动率。GVZ 与金价同涨通常意味着避险交易拥挤。' },
   mx_US10Y: { t: '美债 10 年收益率', b: '美国 10 年期国债收益率（%）。它是全球资产定价的锚：快速上行会抬高股票折现率，尤其压制高估值成长股。' },
   mx_US2Y: { t: '美债 2 年收益率', b: '美国 2 年期国债收益率（%）。对美联储政策预期最敏感，10Y−2Y 利差倒挂是经典的衰退预警信号。' },
-  ind_trin: { t: 'TRIN / 阿姆斯指数（Arms Index）', b: '<b>算法</b>：TRIN =（上涨家数 ÷ 下跌家数）÷（上涨成交量 ÷ 下跌成交量）。<br><b>含义</b>：把“上涨的广度”和“上涨的量能”放在一起比。<b>低于 1</b> 说明成交更多落在上涨股上（量能支持上涨，偏多）；<b>高于 1</b> 说明下跌股的成交量占比更大（抛压重，恐慌盘在释放）。<br><b>用法</b>：TRIN 10 日均线做趋势过滤，日均线在 1 附近为均衡；极高（&gt;1.3）常出现在恐慌杀跌尾声，反而是短线反抽的温床；极低（&lt;0.72）代表情绪过热，追高性价比下降。<br><b>本系统口径</b>：样本是该市场的核心指数（A 股 5 / 港股 2 / 美股 3），量能按各自 20 日相对量加权，避免不同指数的成交量单位差异；A 股另有全市场（约 5300 只）真实涨跌家数读数做校验。' },
-  ind_breadth: { t: '市场宽度（Breadth）', b: '<b>算法</b>：该市场核心指数中，收盘价站在自身 MA20 上方的比例（0–100%）。<br><b>用法</b>：指数由少数权重股拉动、多数个股不跟时，宽度会先于指数走弱——这是最经典的顶背离信号；反之底部宽度的修复通常领先于指数转强。<br><b>阈值</b>：&lt;30% 视为宽度恶化（黄色以上预警），≥70% 说明上涨扩散良好。' },
+  ind_trin: { t: 'TRIN / 阿姆斯指数（Arms Index）', b: '<b>算法</b>：TRIN =（上涨家数 ÷ 下跌家数）÷（上涨股成交量 ÷ 下跌股成交量）。<br><b>含义</b>：把“上涨的广度”和“上涨的量能”放在一起比。<b>低于 1</b> 说明成交更多落在上涨股上（量能支持上涨，偏多）；<b>高于 1</b> 说明下跌股的成交量占比更大（抛压重，恐慌盘在释放）。<br><b>用法</b>：TRIN 10 日均线做趋势过滤，日均线在 1 附近为均衡；极高（&gt;1.3）常出现在恐慌杀跌尾声，反而是短线反抽的温床；极低（&lt;0.72）代表情绪过热，追高性价比下降。<br><b>本系统口径</b>：<b>A 股 / 港股用全市场逐股数据</b>（沪深约 5200 只、港股约 2600 只），涨跌按不复权收盘价的严格正负判定，量能是逐股成交量累加，与 NYSE 官方 Arms 完全同式；美股没有免费的逐股量能，退回 3 个核心指数样本口径（界面会标注「指数样本」）。' },
+  ind_breadth: { t: '市场宽度（Breadth）', b: '<b>算法</b>：该市场核心指数中，收盘价站在自身 MA20 上方的比例（0–100%）。<br><b>用法</b>：指数由少数权重股拉动、多数个股不跟时，宽度会先于指数走弱——这是最经典的顶背离信号；反之底部宽度的修复通常领先于指数转强。<br><b>阈值</b>：&lt;30% 视为宽度恶化（黄色以上预警），≥70% 说明上涨扩散良好。<br><b>口径</b>：这一项始终按核心指数样本计算（逐股 MA20 需要全市场 K 线，按日聚合表里没有），TRIN 与家数则是全市场口径。' },
   breadth_chart: { t: '市场宽度 / TRIN 图', b: '右轴是 TRIN 日线（金色细线）与 10 日均线（蓝色粗线），虚线是 1.00 均衡、1.30 恐慌抛压、0.72 量能过热三条参考线；左轴绿线是<b>净广度 20 日均</b>（（上涨家数−下跌家数）/ 样本 的 20 日平滑，0 为多空平衡，向上代表上涨扩散）。叠加看最有价值：<b>指数在涨、绿线却在掉</b>，说明上涨越来越依赖少数品种。' },
   breadth_how: { t: '宽度读数解释', b: '把当前市场的 TRIN 日线、10 日均线、MA20 上方比例、涨跌家数拼成一句话结论，并说明它对综合评分（12% 权重）的贡献方向。' },
-  br_snap: { t: '全市场涨跌家数', b: 'A 股全市场（上证 + 深证，约 5300 只）当日上涨 / 下跌 / 平盘家数与涨跌家数比（ADR）。数据由东方财富按日抓取并写入本地库逐日累积，是校验“指数样本宽度”是否失真的真实口径。ADR &gt; 1 说明上涨家数多于下跌家数。' },
+  br_snap: { t: '全市场涨跌家数', b: 'A 股 / 港股的全市场当日上涨 / 下跌 / 平盘家数与涨跌家数比（ADR），来自逐股日线聚合，按日写入本地库。这是“真实市场体感”的口径，与 NYSE Arms 指数同源：ADR &gt; 1 说明上涨家数多于下跌家数。美股没有逐股量能来源，只能显示样本读数。' },
 };
 
 /* ---------------- 工具 ---------------- */
@@ -227,7 +227,9 @@ async function loadOnce() {
     if (!ana || !ana.snapshot) throw new Error('研判数据还没算好，请点右上角刷新再试');
     if (!series || !series.dates) throw new Error('行情数据未就绪，请稍后刷新');
     S.series = series; S.analysis = ana; S.macro = mx; S.breadth = br;
-    if (br && br.market) $('#brHint').textContent = `${br.market} · ${br.samples_now} 个核心指数样本`;
+    if (br && br.market) $('#brHint').textContent = br.source === 'full'
+      ? `${br.market} · 全市场 ${br.samples_now} 只（逐股真实家数 · 量能）`
+      : `${br.market} · ${br.samples_now} 个核心指数样本`;
     const step = (name, fn) => {
       try { fn(); } catch (e) {
         console.error('[AlphaDesk] 区块渲染失败：' + name, e);
@@ -652,6 +654,11 @@ function renderBreadth() {
   if (!S.charts.breadth) S.charts.breadth = echarts.init($('#brChart'), null, { renderer: 'canvas' });
   const dates = b.dates;
   const trin = b.trin, trin10 = b.trin10, net = b.net || b.above.map(() => 0);
+  // 全市场口径的 TRIN 会跑到 2.5–4.0，右轴范围按实际数据伸缩
+  const tv = trin.filter(v => v !== null && v !== undefined).concat(trin10.filter(v => v !== null && v !== undefined));
+  const lo = tv.length ? Math.min(...tv) : 0.6, hi = tv.length ? Math.max(...tv) : 1.9;
+  const yMin = Math.max(0.2, Math.floor((lo - 0.1) * 10) / 10);
+  const yMax = Math.min(6, Math.ceil((hi + 0.1) * 10) / 10);
 
   S.charts.breadth.setOption({
     backgroundColor: 'transparent', animation: false,
@@ -661,7 +668,8 @@ function renderBreadth() {
     yAxis: [
       { min: -100, max: 100, position: 'left', ...axisCommon, splitNumber: 4,
         axisLabel: { color: 'rgba(18,185,129,.6)', fontSize: 9.5, margin: 6 } },
-      { min: 0.6, max: 1.9, interval: 0.32, position: 'right', ...axisCommon,
+      { min: yMin, max: yMax, position: 'right', ...axisCommon,
+        splitNumber: 4,
         axisLabel: { color: '#717d90', fontSize: 10, formatter: v => Number(v).toFixed(1) } },
     ],
     tooltip: { trigger: 'axis', ...tooltipBox(), axisPointer: { type: 'line', lineStyle: { color: 'rgba(217,179,107,.35)' } },
@@ -695,12 +703,18 @@ function renderBreadth() {
   const l = b.latest || {};
   const t = l.trin10 || l.trin;
   const col = t === null || t === undefined ? MUTED : t >= 1.15 ? DOWN : t <= 0.88 ? UP : GOLD;
-  $('#brTrin').textContent = `TRIN10 ${t === null || t === undefined ? '—' : Number(t).toFixed(2)} · ${l.above === null || l.above === undefined ? '—' : Number(l.above).toFixed(0) + '% MA20↑'}`;
+  const tNow = l.trin === null || l.trin === undefined ? '—' : Number(l.trin).toFixed(2);
+  $('#brTrin').textContent = `TRIN ${tNow} · 10 日 ${t === null || t === undefined ? '—' : Number(t).toFixed(2)} · ` +
+    `${l.above === null || l.above === undefined ? '—' : Number(l.above).toFixed(0) + '% MA20↑'}`;
   $('#brTrin').style.color = col;
 
   const snap = b.snapshot;
-  if (snap) {
-    $('#brSnap').innerHTML = `全市场 ${snap.rows} 只：涨 <b style="color:#f0545a">${snap.adv}</b> / 跌 <b style="color:#12b981">${snap.dec}</b> · ADR ${snap.adr}${snap.trin ? ' · TRIN ' + snap.trin : ''}`;
+  if (b.source === 'full' && l.adv !== undefined) {
+    $('#brSnap').innerHTML = `全市场 ${l.samples} 只：涨 <b style="color:#f0545a">${l.adv}</b> / 跌 ` +
+      `<b style="color:#12b981">${l.dec}</b> / 平 ${l.flat} · ADR ${l.adr === null || l.adr === undefined ? '—' : Number(l.adr).toFixed(2)}` +
+      `${snap && snap.amt ? ` · 成交额 ${snap.amt} 亿` : ''}`;
+  } else if (snap) {
+    $('#brSnap').innerHTML = `全市场 ${snap.rows} 只：涨 <b style="color:#f0545a">${snap.adv}</b> / 跌 <b style="color:#12b981">${snap.dec}</b> · ADR ${snap.adr}`;
   } else {
     $('#brSnap').textContent = `样本 ${b.samples_now} 个核心指数 · 截至 ${l.date || '—'}`;
   }
@@ -892,13 +906,14 @@ function bind() {
       '量能分布接近均衡';
     const band = t === null || t === undefined ? '—' : t >= 1.3 ? '恐慌抛压区' : t <= 0.72 ? '量能过热区' : '中性区间';
     const tip = $('#tip');
+    const full = b.source === 'full';
     tip.innerHTML = `<h4>市场宽度读数 · ${b.market}</h4>` +
-      `<div class="t-line"><span class="t-key" style="flex:0 0 78px">样本</span><span class="t-val">${b.codes.join(' / ')}（${b.samples_now} 个指数）</span></div>` +
+      `<div class="t-line"><span class="t-key" style="flex:0 0 78px">口径</span><span class="t-val">${full ? `全市场 ${l.samples} 只（逐股涨跌 + 成交量）` : `核心指数样本 ${b.samples_now} 个`}</span></div>` +
       `<div class="t-line"><span class="t-key" style="flex:0 0 78px">TRIN 当日</span><span class="t-val">${t === null ? '—' : Number(t).toFixed(2)} · ${band}</span></div>` +
       `<div class="t-line"><span class="t-key" style="flex:0 0 78px">TRIN 10 日</span><span class="t-val">${t10 === null ? '—' : Number(t10).toFixed(2)} · ${verdict}</span></div>` +
-      `<div class="t-line"><span class="t-key" style="flex:0 0 78px">站上 MA20</span><span class="t-val">${ab === null ? '—' : Number(ab).toFixed(0) + '%'}（${Math.round((ab || 0) / 100 * b.samples_now)} / ${b.samples_now}）</span></div>` +
-      (snap ? `<div class="t-line"><span class="t-key" style="flex:0 0 78px">全市场</span><span class="t-val">涨 ${snap.adv} / 跌 ${snap.dec} / 平 ${snap.flat} · ADR ${snap.adr}</span></div>` : '') +
-      `<div class="t-note">宽度维占综合评分 12%（TRIN10 与 MA20 上方比例按 6:4 合成）。指数样本只覆盖大市值，全市场家数更能反映个股真实体感。</div>`;
+      `<div class="t-line"><span class="t-key" style="flex:0 0 78px">涨 / 跌</span><span class="t-val">${l.adv} / ${l.dec} · ADR ${l.adr === null ? '—' : Number(l.adr).toFixed(2)}</span></div>` +
+      `<div class="t-line"><span class="t-key" style="flex:0 0 78px">站上 MA20</span><span class="t-val">${ab === null ? '—' : Number(ab).toFixed(0) + '%'}（指数样本口径）</span></div>` +
+      `<div class="t-note">宽度维占综合评分 12%（TRIN10 与 MA20 上方比例按 6:4 合成）。${full ? 'TRIN 与家数取自全市场逐股数据，和官方 Arms 指数口径一致；' : ''}MA20 上方比例仍按核心指数样本计算。</div>`;
     tip.classList.add('show');
     tip.style.left = Math.max(12, innerWidth - 430) + 'px';
     tip.style.top = '150px';

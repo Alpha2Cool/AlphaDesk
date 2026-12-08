@@ -89,6 +89,20 @@ def _run(codes, note):
         _last_activity[0] = time.time()
 
 
+def _breadth_daily(market):
+    """收盘后重算当日全市场宽度（沪深 / 港股逐股聚合），再让缓存失效。"""
+    try:
+        from . import fullbreadth, breadth as bw, analysis
+        code = {"A股": "A", "港股": "HK"}.get(market)
+        if not code:
+            return
+        fullbreadth.daily(code, log=lambda *_: None)
+        bw.invalidate()
+        analysis.invalidate()
+    except Exception:
+        pass
+
+
 def _loop():
     _last_activity[0] = time.time()
     last_poll = {}
@@ -114,6 +128,8 @@ def _loop():
                         _close_done[m] = today
                         last_poll[m] = time.time()
                         _run(MARKET_CODES[m], f"{m}收盘")
+                        threading.Thread(target=_breadth_daily, args=(m,), daemon=True,
+                                         name=f"breadth-{m}").start()
 
                 # 3) 空闲兜底
                 if time.time() - _last_activity[0] >= IDLE_SECONDS and not any(kinds.values()):
