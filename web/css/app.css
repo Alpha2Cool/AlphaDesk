@@ -573,9 +573,55 @@ body {
 .tip.show { opacity: 1; transform: translateY(0); }
 .tip h4 { font-size: 12px; color: var(--gold); margin-bottom: 5px; font-weight: 600; letter-spacing: .5px; }
 .tip .t-line { display: flex; gap: 7px; margin-top: 3px; }
-.tip .t-key { color: var(--faint); flex: 0 0 40px; font-size: 10.5px; }
+.tip .t-key { color: var(--faint); flex: 0 0 58px; font-size: 10.5px; }
 .tip .t-val { flex: 1; }
 .tip .t-note { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255, 255, 255, .1); color: #9aa6b6; font-size: 10.5px; }
+
+/* 缩放重置按钮：只有真的放大过才亮起 */
+.zoom-chip { transition: opacity .18s, color .18s, border-color .18s, background .18s; }
+.zoom-chip.dis { opacity: .32; pointer-events: none; }
+.zoom-chip:not(.dis) {
+  color: #f0d9a8;
+  border-color: rgba(217, 179, 107, .36);
+  background: rgba(217, 179, 107, .11);
+}
+
+/* 点击固定的读数卡片 */
+.pin-card {
+  position: fixed; z-index: 9996;
+  width: 252px;
+  padding: 10px 12px 11px;
+  border-radius: 10px;
+  background: rgba(12, 17, 24, .97);
+  border: 1px solid rgba(217, 179, 107, .5);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, .7);
+  color: #c9d3e1; font-size: 11.5px; line-height: 1.65;
+  pointer-events: auto;
+  opacity: 0; transform: translateY(3px);
+  transition: opacity .14s, transform .14s;
+}
+.pin-card.show { opacity: 1; transform: translateY(0); }
+.pin-card .pin-tag {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 9.5px; letter-spacing: .6px; color: #d9b36b;
+  padding-right: 16px; margin-bottom: 5px;
+}
+.pin-card .pin-tag i {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: #d9b36b; box-shadow: 0 0 8px rgba(217, 179, 107, .9);
+}
+.pin-card .pin-x {
+  position: absolute; right: 6px; top: 4px;
+  width: 18px; height: 18px; border: 0; border-radius: 5px;
+  background: transparent; color: #8b97a9; cursor: pointer;
+  font-size: 15px; line-height: 1;
+}
+.pin-card .pin-x:hover { color: #ff9a9d; background: rgba(255, 255, 255, .06); }
+
+/* 可悬停解释的行 */
+.mrow, .al-row { cursor: help; }
+.al-name svg { opacity: .38; }
+.al-name:hover svg { opacity: .8; }
 
 /* 加载 */
 .loading {

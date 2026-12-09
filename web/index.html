@@ -79,7 +79,7 @@
 
       <section class="card chart-card">
         <div class="card-head">
-          <div class="card-title">价格结构 <i id="chartRangeHint">—</i></div>
+          <div class="card-title" data-tip="pin_hint">价格结构 <i id="chartRangeHint">—</i></div>
           <div class="seg small" id="spanTabs">
             <button data-span="5y">近 5 年</button>
             <button data-span="10y" class="on">近 10 年</button>
@@ -108,7 +108,7 @@
           <span class="lg"><i style="background:#e6c07c"></i>MA20</span>
           <span class="lg"><i style="background:#8fa4c9"></i>布林带</span>
           <span class="lg"><i style="background:#f0545a"></i>预警线 / 触发点</span>
-          <span style="margin-left:auto">Ctrl + 滚轮缩放 · 拖拽平移 · 悬停查看逐日指标</span>
+          <span style="margin-left:auto">Ctrl + 滚轮缩放 · 拖拽平移 · 悬停看逐日 · <b style="color:#d9b36b;font-weight:500">单击某日固定</b></span>
         </div>
       </section>
 
@@ -134,6 +134,7 @@
           <div class="card-title">跨资产联动 <i id="macroHint">黄金 · 原油 · 铜 · VIX · 美债，起点归一化为 100</i></div>
           <div class="spacer"></div>
           <span class="tag" id="macroRegime" data-tip="cross_how">—</span>
+          <button class="chip zoom-chip dis" id="btnMacroReset" data-tip="zoom_hint">↺ 重置缩放</button>
           <button class="chip" id="btnCrossWhy" data-tip="cross_why">驱动因子</button>
         </div>
         <div class="macro-wrap"><div id="macroChart" data-tip="macro_chart"></div></div>
@@ -143,7 +144,7 @@
           <span class="lg"><i style="background:#c98b5a"></i>铜</span>
           <span class="lg"><i style="background:#7ea7ff"></i>VIX</span>
           <span class="lg"><i style="background:#a389ff"></i>10Y 美债</span>
-          <span id="macroStale" style="margin-left:auto">—</span>
+          <span id="macroStale" style="margin-left:auto" data-tip="macro_stale">—</span>
         </div>
       </section>
 
@@ -152,6 +153,7 @@
           <div class="card-title">市场宽度 · TRIN <i id="brHint">阿姆斯指数 · 全市场逐股口径</i></div>
           <div class="spacer"></div>
           <span class="tag" id="brTrin" data-tip="ind_trin">—</span>
+          <button class="chip zoom-chip dis" id="btnBrReset" data-tip="zoom_hint">↺ 重置缩放</button>
           <button class="chip" id="btnBreadthWhy" data-tip="breadth_how">读数解释</button>
         </div>
         <div class="br-wrap"><div id="brChart" data-tip="breadth_chart"></div></div>
@@ -207,27 +209,27 @@
 
       <section class="card">
         <div class="card-head">
-          <div class="card-title">指标矩阵 <i>悬停查看释义与用法</i></div>
+          <div class="card-title" data-tip="metrics_how">指标矩阵 <i>悬停查看释义与用法</i></div>
         </div>
         <div class="metrics-body" id="metricsBody"></div>
       </section>
 
       <section class="card">
         <div class="card-head">
-          <div class="card-title">预警中心 <i>阈值可调 · 实时判定</i></div>
+          <div class="card-title" data-tip="alerts_how">预警中心 <i>阈值可调 · 实时判定</i></div>
           <div class="spacer"></div>
-          <span class="tag" id="alertCount">0</span>
+          <span class="tag" id="alertCount" data-tip="alert_count">0</span>
         </div>
         <div class="alerts-body">
           <div id="ruleList"></div>
-          <div class="section-label">自定义预警线</div>
+          <div class="section-label" data-tip="alerts_lines">自定义预警线</div>
           <div class="al-tools">
             <input id="linePrice" placeholder="价位，例如 3600" data-tip="line_input">
             <button class="btn-s" id="btnAddLine">添加</button>
           </div>
           <div class="line-sugg" id="lineSuggest"></div>
           <div class="line-list" id="lineList"></div>
-          <div class="section-label">最近触发</div>
+          <div class="section-label" data-tip="alerts_events">最近触发</div>
           <div id="eventList" class="ev-list"></div>
         </div>
       </section>

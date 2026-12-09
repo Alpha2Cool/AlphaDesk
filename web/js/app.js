@@ -22,6 +22,7 @@ const S = {
   macro: null,
   breadth: null,
   charts: { main: null, sub: null, fc: null, macro: null, breadth: null },
+  pinIdx: null,
   syncing: false,
   refreshing: false,
 };
@@ -42,7 +43,7 @@ const TIPS = {
   score_how: { t: '评分算法', b: '趋势 24% + 动量 22% + 位置 14% + 波动 9% + 量能 6% + <b>跨资产 13%</b> + <b>宽度 12%</b>（七个维度，某维缺席时按剩余维度归一）。跨资产维取风险偏好读数，宽度维取 TRIN10 与 MA20 上方比例合成的 0–1 分。' },
   cross_how: { t: '跨资产环境读数', b: '把 12 条宏观/商品序列与当前指数对齐（同一交易日、最多容忍 10 天滞后），分别计算 20 日动量与相对强弱，加权成 0–100 的风险偏好读数：<b>≥62 风险偏好</b>，45–62 中性，34–45 谨慎，<b>&lt;34 避险</b>。该读数占综合评分 15%。' },
   cross_why: { t: '驱动因子明细', b: '每一行给出该因子对风险偏好的贡献（0–100，50 为中性）。铜金比走高代表工业需求回暖；VIX 处于近一年低位代表市场不怕波动；金银比走强常是风险偏好改善的旁证；长端利率快速上行则抬升折现率、压制估值。' },
-  macro_chart: { t: '跨资产联动图', b: '把黄金、原油、铜、VIX、10Y 美债收盘价在起点处归一化为 100，用同一坐标轴比较它们近 5 年的相对走势。鼠标悬停可看同日各序列的相对位置。例如 2020 年 3 月 VIX 冲高、2022 年原油与铜同步上行，都会在图上表现为明显的分叉。' },
+  macro_chart: { t: '跨资产联动图', b: '把黄金、原油、铜、VIX、10Y 美债收盘价在起点处归一化为 100，用同一坐标轴比较它们近 5 年的相对走势。鼠标悬停可看同日各序列的相对位置。例如 2020 年 3 月 VIX 冲高、2022 年原油与铜同步上行，都会在图上表现为明显的分叉。<br><b>缩放</b>：Ctrl + 滚轮、拖动底部滑块或直接在滑块上拖选一段；双击图内空白处还原。' },
   line_input: { t: '自定义预警线', b: '输入一个价位（如 3600），系统会在图表上画出红色虚线；当收盘价穿越该价位时生成预警。最多保存 8 条。' },
   alert_thr: { t: '阈值编辑', b: '直接修改数值后回车或失焦生效，系统会立即用新阈值重算最近 12 个交易日的触发情况。' },
   ind_ma: { t: '均线结构 MA', b: '<b>算法</b>：N 日收盘价简单移动平均。<br><b>用法</b>：价格在 MA20 上方偏多、下方偏空；MA20 &gt; MA60 &gt; MA120 为多头排列，反之为空头排列。<br><b>阈值</b>：排列状态 + 价格相对 MA20 的位置。' },
@@ -72,9 +73,18 @@ const TIPS = {
   mx_US2Y: { t: '美债 2 年收益率', b: '美国 2 年期国债收益率（%）。对美联储政策预期最敏感，10Y−2Y 利差倒挂是经典的衰退预警信号。' },
   ind_trin: { t: 'TRIN / 阿姆斯指数（Arms Index）', b: '<b>算法</b>：TRIN =（上涨家数 ÷ 下跌家数）÷（上涨股成交量 ÷ 下跌股成交量）。<br><b>含义</b>：把“上涨的广度”和“上涨的量能”放在一起比。<b>低于 1</b> 说明成交更多落在上涨股上（量能支持上涨，偏多）；<b>高于 1</b> 说明下跌股的成交量占比更大（抛压重，恐慌盘在释放）。<br><b>用法</b>：TRIN 10 日均线做趋势过滤，日均线在 1 附近为均衡；极高（&gt;1.3）常出现在恐慌杀跌尾声，反而是短线反抽的温床；极低（&lt;0.72）代表情绪过热，追高性价比下降。<br><b>本系统口径</b>：<b>A 股 / 港股用全市场逐股数据</b>（沪深约 5200 只、港股约 2600 只），涨跌按不复权收盘价的严格正负判定，量能是逐股成交量累加，与 NYSE 官方 Arms 完全同式；美股没有免费的逐股量能，退回 3 个核心指数样本口径（界面会标注「指数样本」）。' },
   ind_breadth: { t: '市场宽度（Breadth）', b: '<b>算法</b>：该市场核心指数中，收盘价站在自身 MA20 上方的比例（0–100%）。<br><b>用法</b>：指数由少数权重股拉动、多数个股不跟时，宽度会先于指数走弱——这是最经典的顶背离信号；反之底部宽度的修复通常领先于指数转强。<br><b>阈值</b>：&lt;30% 视为宽度恶化（黄色以上预警），≥70% 说明上涨扩散良好。<br><b>口径</b>：这一项始终按核心指数样本计算（逐股 MA20 需要全市场 K 线，按日聚合表里没有），TRIN 与家数则是全市场口径。' },
-  breadth_chart: { t: '市场宽度 / TRIN 图', b: '右轴是 TRIN 日线（金色细线）与 10 日均线（蓝色粗线），虚线是 1.00 均衡、1.30 恐慌抛压、0.72 量能过热三条参考线；左轴绿线是<b>净广度 20 日均</b>（（上涨家数−下跌家数）/ 样本 的 20 日平滑，0 为多空平衡，向上代表上涨扩散）。叠加看最有价值：<b>指数在涨、绿线却在掉</b>，说明上涨越来越依赖少数品种。' },
+  breadth_chart: { t: '市场宽度 / TRIN 图', b: '右轴是 TRIN 日线（金色细线）与 10 日均线（蓝色粗线），虚线是 1.00 均衡、1.30 恐慌抛压、0.72 量能过热三条参考线；左轴绿线是<b>净广度 20 日均</b>（（上涨家数−下跌家数）/ 样本 的 20 日平滑，0 为多空平衡，向上代表上涨扩散）。叠加看最有价值：<b>指数在涨、绿线却在掉</b>，说明上涨越来越依赖少数品种。<br><b>缩放</b>：Ctrl + 滚轮 / 底部滑块只看某一段，右轴会按可见区间自动伸缩（全区间固定 0.2–6，避免个别失真读数拉爆坐标）。双击还原。' },
   breadth_how: { t: '宽度读数解释', b: '把当前市场的 TRIN 日线、10 日均线、MA20 上方比例、涨跌家数拼成一句话结论，并说明它对综合评分（12% 权重）的贡献方向。' },
   br_snap: { t: '全市场涨跌家数', b: 'A 股 / 港股的全市场当日上涨 / 下跌 / 平盘家数与涨跌家数比（ADR），来自逐股日线聚合，按日写入本地库。这是“真实市场体感”的口径，与 NYSE Arms 指数同源：ADR &gt; 1 说明上涨家数多于下跌家数。美股没有逐股量能来源，只能显示样本读数。' },
+  metrics_how: { t: '指标矩阵怎么读', b: '两列共 15 项指标，每格是「名称 + 当前读数 + 状态标签」。四色状态：<b>偏多（红）</b>、<b>偏空（绿）</b>、<b>警示（橙）</b>、<b>中性（灰）</b>，配色与 K 线涨跌一致，只是方向倾向、不是好坏评价。<br>鼠标移到任意一格，会弹出它的<b>算法、用法、阈值</b>以及<b>当前读数与状态说明</b>。' },
+  alerts_how: { t: '预警中心怎么用', b: '系统把 15 条规则在每个交易日重算一遍，右上角显示「已触发 / 规则总数」。每条规则一行：左边是名称与当前读数，右侧数字是可改的<b>触发阈值</b>（回车或失焦立即重算最近 12 个交易日），最右是<b>启用开关</b>。触发时整行变红，并写入下方“最近触发”。<br>悬停任意一行可看这条规则衡量什么、怎么算、阈值多少、当前离触发差多少。' },
+  alerts_lines: { t: '自定义预警线', b: '输入你关心的支撑/压力价位（例如 3600），价格结构图上会画出红色虚线。收盘价上穿或下破时触发一次预警，并出现在“最近触发”里。最多保存 8 条，点 × 删除；下方灰色胶囊是系统按 20/60 日高低点与布林带给出的候选价位，点一下即添加。' },
+  alerts_events: { t: '最近触发记录', b: '最近 12 个交易日内触发的预警，按日期倒序，同一规则同一天只保留一条。左侧日期、右侧事件描述；<b>三段颜色代表严重度</b>：深红为极端（extreme）、浅红为高（high）、常规为中（mid）。这些记录同时会在价格结构图上标成红点。' },
+  alert_count: { t: '触发计数', b: '格式是「当前触发条数 / 规则总数」。只有<b>启用中</b>的规则参与统计；把阈值收紧（更严）触发会变少，放宽则变多。' },
+  alert_switch: { t: '规则开关', b: '关掉某条规则后它仍然显示读数，但不再判定触发、也不写入“最近触发”和图上标记。适合在特定行情里临时屏蔽某条噪音规则，行情变化后再打开。' },
+  zoom_hint: { t: '图表缩放', b: '跨资产联动与市场宽度默认铺满全区间，只缩放<b>横轴（时间）</b>，纵轴按可见数据自适应。三种方式：<b>Ctrl + 滚轮</b>、拖动<b>底部滑块</b>两端、在滑块条上<b>拖选一段</b>；<b>双击图表</b>或点右上角「重置缩放」还原全区间。' },
+  pin_hint: { t: '固定读数卡片', b: '在价格结构图上<b>单击某一天</b>，当天的开高低收、均线、布林、指标与预警会固定成一张卡片，鼠标移开也不消失，右栏图也会留下一条金色竖虚线。<b>再点同一天、按 Esc 或点卡片右上角 ×</b> 关闭；点别的日期则切换。卡片会自动贴合窗口边缘，不会被裁掉。' },
+  macro_stale: { t: '跨资产同步状态', b: '显示跨资产序列（黄金、原油、铜、VIX、美债）最近一次更新到哪天。与 A/HK 交易日存在时差，滞后 2 天以内属正常；超过 2 天会用黄字标出滞后天数与具体品种。' },
 };
 
 /* ---------------- 工具 ---------------- */
@@ -99,32 +109,84 @@ function toast(msg) {
 }
 
 /* ---------------- 悬浮提示 ---------------- */
-(function initTip() {
+/* 静态释义在 TIPS；每次渲染时写入的动态释义（带当前读数）放 DYN_TIPS，
+   元素用 data-tipkey 指向它，避免把大段 HTML 塞进属性里引起转义问题。 */
+const DYN_TIPS = {};
+let TIP_ON = null, PIN_EL = null;
+
+/* 把浮层贴到光标附近，并强制限制在窗口可视区内（四个方向都夹紧） */
+function placeFixed(el, cx, cy, offX, offY) {
+  el.style.visibility = 'hidden';
+  el.classList.add('show');
+  const m = 10;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let x = cx + offX, y = cy + offY;
+  if (x + w > innerWidth - m) x = cx - w - offX;
+  if (y + h > innerHeight - m) y = cy - h - offY;
+  x = Math.min(Math.max(m, x), Math.max(m, innerWidth - w - m));
+  y = Math.min(Math.max(m, y), Math.max(m, innerHeight - h - m));
+  el.style.left = Math.round(x) + 'px';
+  el.style.top = Math.round(y) + 'px';
+  el.style.visibility = '';
+}
+
+function tipHTML(el) {
+  if (el.dataset.tipkey) return DYN_TIPS[el.dataset.tipkey] || null;
+  const info = TIPS[el.dataset.tip];
+  return info ? `<h4>${info.t}</h4><div>${info.b}</div>` : null;
+}
+
+function tipShow(el, e) {
+  const html = tipHTML(el);
+  if (!html) return;
   const tip = $('#tip');
-  let cur = null;
-  document.addEventListener('mouseover', e => {
-    const el = e.target.closest('[data-tip]');
-    if (!el) return;
-    const info = TIPS[el.dataset.tip];
-    if (!info) return;
-    cur = el;
-    tip.innerHTML = `<h4>${info.t}</h4><div>${info.b}</div>`;
-    tip.classList.add('show');
-    move(e);
-  });
-  document.addEventListener('mousemove', e => { if (cur) move(e); });
-  document.addEventListener('mouseout', e => {
-    if (cur && !cur.contains(e.relatedTarget)) { cur = null; tip.classList.remove('show'); }
-  });
-  function move(e) {
-    const w = tip.offsetWidth, h = tip.offsetHeight;
-    let x = e.clientX + 16, y = e.clientY + 18;
-    if (x + w > innerWidth - 12) x = e.clientX - w - 16;
-    if (y + h > innerHeight - 12) y = e.clientY - h - 14;
-    tip.style.left = Math.max(8, x) + 'px';
-    tip.style.top = Math.max(8, y) + 'px';
-  }
-})();
+  tip.innerHTML = html;
+  TIP_ON = el;
+  placeFixed(tip, e.clientX, e.clientY, 18, 18);
+}
+
+function tipHide() { TIP_ON = null; $('#tip').classList.remove('show'); }
+
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest && e.target.closest('[data-tip],[data-tipkey]');
+  if (!el) return;
+  tipShow(el, e);
+});
+document.addEventListener('mousemove', e => {
+  if (!TIP_ON || !TIP_ON.contains(e.target)) return;
+  const tip = $('#tip');
+  if (tip.classList.contains('show')) placeFixed(tip, e.clientX, e.clientY, 18, 18);
+});
+document.addEventListener('mouseout', e => {
+  if (TIP_ON && !TIP_ON.contains(e.relatedTarget)) tipHide();
+});
+
+/* 固定卡片：点某一天后常驻，直到关闭 */
+function pinClose() {
+  if (PIN_EL) { PIN_EL.remove(); PIN_EL = null; }
+  if (S.pinIdx !== null) { S.pinIdx = null; updatePinMark(); }
+}
+
+function pinShow(html, cx, cy) {
+  if (PIN_EL) { PIN_EL.remove(); PIN_EL = null; }
+  const el = document.createElement('div');
+  el.className = 'pin-card';
+  el.innerHTML = `<button class="pin-x" title="关闭（Esc）">×</button>
+    <div class="pin-tag"><i></i>已固定 · 点其他日期切换 · Esc 关闭</div>${html}`;
+  document.body.appendChild(el);
+  PIN_EL = el;
+  placeFixed(el, cx, cy, 26, -18);
+  el.querySelector('.pin-x').addEventListener('click', ev => { ev.stopPropagation(); pinClose(); });
+}
+
+function reclampPin() {
+  if (!PIN_EL) return;
+  const r = PIN_EL.getBoundingClientRect();
+  placeFixed(PIN_EL, r.left, r.top, 0, 0);
+}
+
+addEventListener('resize', reclampPin);
+addEventListener('keydown', e => { if (e.key === 'Escape') pinClose(); });
 
 /* ---------------- 时钟 ---------------- */
 function tick() {
@@ -209,6 +271,7 @@ async function load() {
 }
 
 async function loadOnce() {
+  if (PIN_EL || S.pinIdx !== null) pinClose();
   {
     let [series, ana, mx, br] = await Promise.all([
       api(`/api/series?code=${S.code}&span=${S.span}`),
@@ -297,10 +360,67 @@ function tooltipBox() {
   };
 }
 
+/* 主图的预警线 + 固定日期的金色竖线（合并在同一个 markLine 里，便于缩放后自动跟随） */
+function priceLines(d) {
+  return (S.overlays.lines && d.lines || []).map(l => ({
+    yAxis: l.price, name: `${l.label} ${l.price}`,
+    lineStyle: { color: 'rgba(240,84,90,.65)', type: 'dashed', width: 1 },
+  }));
+}
+
+function mainMarkLine(d) {
+  const data = priceLines(d);
+  if (S.pinIdx !== null && d.dates[S.pinIdx]) {
+    data.push({
+      xAxis: d.dates[S.pinIdx], symbol: 'circle', symbolSize: 5,
+      lineStyle: { color: 'rgba(217,179,107,.9)', width: 1.2, type: 'dashed' },
+      label: { show: false }, itemStyle: { color: '#f0d9a8' },
+    });
+  }
+  return { silent: true, symbol: 'none', label: { color: '#ffb3b5', fontSize: 9, position: 'insideEndTop' }, data };
+}
+
+function updatePinMark() {
+  const ch = S.charts.main, d = S.series;
+  if (!ch || !d) return;
+  try {
+    ch.setOption({
+      series: [{ id: 'kline', markLine: mainMarkLine(d) }],
+      tooltip: { show: S.pinIdx === null }, // 固定卡片展开时隐藏轴悬浮提示，避免两张读数叠在一起
+    });
+  } catch (_) {}
+}
+
+/* 主图初始化时绑定一次：单击某日固定卡片（拖动平移不误触） */
+function bindMainChart() {
+  const ch = S.charts.main, zr = ch.getZr();
+  let down = null;
+  zr.on('mousedown', e => { down = { x: e.offsetX, y: e.offsetY }; });
+  zr.on('click', e => {
+    if (!S.series || !down) return;
+    if (Math.hypot(e.offsetX - down.x, e.offsetY - down.y) > 5) return;
+    let rect;
+    try { rect = ch.getModel().getComponent('grid', 0).coordinateSystem.getRect(); } catch (_) { return; }
+    if (e.offsetX < rect.x || e.offsetX > rect.x + rect.width || e.offsetY < rect.y || e.offsetY > rect.y + rect.height) return;
+    // 单轴 finder 只能传一维像素（传 [x,y] 会返回 null）
+    const px = ch.convertFromPixel({ xAxisIndex: 0 }, e.offsetX);
+    const idx = Math.round(Number(px));
+    if (!Number.isFinite(idx) || idx < 0 || idx >= S.series.dates.length) return;
+    if (S.pinIdx === idx) { pinClose(); return; }
+    S.pinIdx = idx;
+    updatePinMark();
+    const box = ch.getDom().getBoundingClientRect();
+    const cx = (e.event && e.event.clientX) || (box.left + e.offsetX);
+    const cy = (e.event && e.event.clientY) || (box.top + e.offsetY);
+    pinShow(mainTip([{ dataIndex: idx }]), cx, cy);
+  });
+}
+
 function renderMain() {
   if (!S.charts.main) {
     S.charts.main = echarts.init($('#mainChart'), null, { renderer: 'canvas' });
     S.charts.main.on('dataZoom', e => syncZoom('main', e));
+    bindMainChart();
   }
   const d = S.series, ind = d.ind, dates = d.dates;
   const ma = [];
@@ -318,9 +438,7 @@ function renderMain() {
   }
 
   const events = (S.analysis && S.analysis.alerts.events || []).filter(e => e.severity !== 'low');
-  const lines = (S.overlays.lines && d.lines || []);
-  const markLine = { silent: true, symbol: 'none', label: { color: '#ffb3b5', fontSize: 9, position: 'insideEndTop' },
-    data: lines.map(l => ({ yAxis: l.price, name: `${l.label} ${l.price}`, lineStyle: { color: 'rgba(240,84,90,.65)', type: 'dashed', width: 1 } })) };
+  const markLine = mainMarkLine(d);
   const markPoint = {
     symbol: 'circle', symbolSize: 7, silent: true, label: { show: false },
     itemStyle: { color: '#ff6b6f', borderColor: 'rgba(255,255,255,.6)', borderWidth: 1, shadowBlur: 8, shadowColor: 'rgba(240,84,90,.6)' },
@@ -343,12 +461,13 @@ function renderMain() {
         moveHandleStyle: { color: 'rgba(217,179,107,.3)' }, textStyle: { color: 'transparent' }, dataBackground: { lineStyle: { opacity: 0 }, areaStyle: { opacity: 0 } } },
     ],
     tooltip: {
-      trigger: 'axis', axisPointer: { type: 'cross', lineStyle: { color: 'rgba(217,179,107,.4)', type: 'dashed' }, crossStyle: { color: 'rgba(217,179,107,.3)' }, label: { backgroundColor: '#1b2029', color: '#e6edf7', borderColor: 'rgba(217,179,107,.3)', fontSize: 10 } },
+      trigger: 'axis', confine: true, enterable: false, show: S.pinIdx === null,
+      axisPointer: { type: 'cross', lineStyle: { color: 'rgba(217,179,107,.4)', type: 'dashed' }, crossStyle: { color: 'rgba(217,179,107,.3)' }, label: { backgroundColor: '#1b2029', color: '#e6edf7', borderColor: 'rgba(217,179,107,.3)', fontSize: 10 } },
       ...tooltipBox(),
       formatter: mainTip,
     },
     series: [
-      { name: 'K', type: 'candlestick', data: d.ohlc, itemStyle: { color: UP, color0: DOWN, borderColor: UP, borderColor0: DOWN, borderWidth: 1 },
+      { id: 'kline', name: 'K', type: 'candlestick', data: d.ohlc, itemStyle: { color: UP, color0: DOWN, borderColor: UP, borderColor0: DOWN, borderWidth: 1 },
         markLine, markPoint, barMaxWidth: 9 },
       ...ma, ...boll,
     ],
@@ -438,7 +557,7 @@ function renderSub() {
     xAxis: { type: 'category', data: dates, boundaryGap: true, axisPointer: { label: { show: false } }, axisLine: axisCommon.axisLine, axisTick: { show: false }, axisLabel: { show: false }, splitLine: { show: false } },
     yAxis: yAxis || { scale: true, position: 'right', ...axisCommon, axisLabel: { color: '#717d90', fontSize: 10 }, splitNumber: 2 },
     dataZoom: [{ type: 'inside', xAxisIndex: 0, start: startPct, end: 100, zoomOnMouseWheel: 'ctrl', moveOnMouseWheel: false }],
-    tooltip: { trigger: 'axis', ...tooltipBox(), axisPointer: { type: 'line', lineStyle: { color: 'rgba(217,179,107,.3)' } },
+    tooltip: { trigger: 'axis', confine: true, ...tooltipBox(), axisPointer: { type: 'line', lineStyle: { color: 'rgba(217,179,107,.3)' } },
       formatter: p => {
         const i = (Array.isArray(p) ? p[0] : p).dataIndex;
         return `<div style="color:#d9b36b;margin-bottom:4px">${dates[i]}</div>` +
@@ -482,7 +601,7 @@ function renderForecast() {
     grid: { left: 10, right: 62, top: 18, bottom: 24 },
     xAxis: { type: 'category', data: allD, boundaryGap: false, axisLine: { lineStyle: { color: 'rgba(255,255,255,.08)' } }, axisTick: { show: false }, axisLabel: { color: '#6a7688', fontSize: 9, interval: Math.ceil(allD.length / 8) } },
     yAxis: { scale: true, min: ymin - pad, max: ymax + pad, position: 'right', ...axisCommon, axisLabel: { color: '#717d90', fontSize: 9, formatter: v => v >= 10000 ? (v / 1000).toFixed(1) + 'k' : v.toFixed(0) }, splitNumber: 3 },
-    tooltip: { trigger: 'axis', ...tooltipBox(), axisPointer: { type: 'line', lineStyle: { color: 'rgba(217,179,107,.35)' } },
+    tooltip: { trigger: 'axis', confine: true, ...tooltipBox(), axisPointer: { type: 'line', lineStyle: { color: 'rgba(217,179,107,.35)' } },
       formatter: p => {
         const i = (Array.isArray(p) ? p[0] : p).dataIndex;
         const dd = allD[i];
@@ -602,6 +721,32 @@ function sparkPath(arr, w, h, color) {
 /* ---------------- 跨资产联动（中间列） ---------------- */
 const MX_COLORS = { GOLD: '#e6c07c', OIL: '#f0545a', COPPER: '#c98b5a', VIX: '#7ea7ff', US10Y: '#a389ff' };
 
+const ZOOM_SLIDER = {
+  type: 'slider', xAxisIndex: 0, height: 9, bottom: 3, left: 12, right: 64,
+  borderColor: 'transparent', backgroundColor: 'rgba(255,255,255,.035)', fillerColor: 'rgba(217,179,107,.16)',
+  showDataShadow: false, brushSelect: true, handleSize: 10,
+  handleStyle: { color: '#d9b36b', borderColor: 'transparent', shadowBlur: 0 },
+  moveHandleStyle: { color: 'rgba(217,179,107,.3)' },
+  textStyle: { color: 'transparent' },
+  dataBackground: { lineStyle: { opacity: 0 }, areaStyle: { opacity: 0 } },
+};
+
+/* 给宏图/宽度图挂上「缩放了才亮」的重置按钮 + 双击还原 */
+function zoomCtl(chart, btnId) {
+  if (chart.__zoomCtl) return;
+  chart.__zoomCtl = true;
+  const btn = $(btnId);
+  const upd = () => {
+    const dz = ((chart.getOption() || {}).dataZoom || [])[0] || {};
+    const on = dz.start != null && (dz.start > 0.6 || dz.end < 99.4);
+    if (btn) btn.classList.toggle('dis', !on);
+  };
+  chart.on('dataZoom', () => setTimeout(upd, 0));
+  chart.on('dblclick', () => chart.dispatchAction({ type: 'dataZoom', start: 0, end: 100 }));
+  if (btn) btn.onclick = () => chart.dispatchAction({ type: 'dataZoom', start: 0, end: 100 });
+  upd();
+}
+
 function renderMacroChart() {
   if (!S.charts.macro) S.charts.macro = echarts.init($('#macroChart'), null, { renderer: 'canvas' });
   const cx = S.macro;
@@ -614,10 +759,14 @@ function renderMacroChart() {
   }));
   S.charts.macro.setOption({
     backgroundColor: 'transparent', animation: false,
-    grid: { left: 10, right: 62, top: 16, bottom: 20 },
+    grid: { left: 10, right: 62, top: 16, bottom: 26 },
     xAxis: { type: 'category', data: dates, boundaryGap: false, axisLine: axisCommon.axisLine, axisTick: { show: false }, axisLabel: { color: '#717d90', fontSize: 10, hideOverlap: true, formatter: v => v.slice(2) } },
     yAxis: { scale: true, position: 'right', ...axisCommon, splitNumber: 4, axisLabel: { color: '#717d90', fontSize: 10 } },
-    tooltip: { trigger: 'axis', ...tooltipBox(), axisPointer: { type: 'line', lineStyle: { color: 'rgba(217,179,107,.35)' } },
+    dataZoom: [
+      { type: 'inside', xAxisIndex: 0, start: 0, end: 100, zoomOnMouseWheel: 'ctrl', moveOnMouseWheel: false },
+      { ...ZOOM_SLIDER, start: 0, end: 100 },
+    ],
+    tooltip: { trigger: 'axis', confine: true, ...tooltipBox(), axisPointer: { type: 'line', lineStyle: { color: 'rgba(217,179,107,.35)' } },
       formatter: p => {
         const i = (Array.isArray(p) ? p[0] : p).dataIndex;
         return `<div style="color:#d9b36b;margin-bottom:5px">${dates[i]}</div>` +
@@ -630,7 +779,7 @@ function renderMacroChart() {
       lineStyle: { width: 1, color: 'rgba(255,255,255,.14)', type: 'dashed' }, tooltip: { show: false },
     }]),
   }, { notMerge: true });
-
+  zoomCtl(S.charts.macro, '#btnMacroReset');
   const r = cx.regime || {};
   $('#macroRegime').textContent = r.score === null || r.score === undefined ? '数据不足' : `${r.score.toFixed(0)} · ${r.label}`;
   $('#macroRegime').style.color = !r.score ? MUTED : r.score >= 62 ? UP : r.score >= 45 ? GOLD : r.score >= 34 ? '#e8a33d' : DOWN;
@@ -643,6 +792,36 @@ function renderMacroChart() {
 }
 
 /* ---------------- 市场宽度 / TRIN（中间列） ---------------- */
+/* 宽度图右轴自适应：按当前可见区间的 3%–97% 分位定范围。
+   TRIN 在成交量极小的交易日会算出 0.001 / 387 这类失真值，直接取 min/max 会把正常区间压成一条线。 */
+function fitBreadthAxis(ch) {
+  const b = S.breadth;
+  if (!b || !b.dates) return;
+  const dz = ((ch.getOption() || {}).dataZoom || [])[0] || { start: 0, end: 100 };
+  const n = b.dates.length;
+  const i0 = Math.max(0, Math.floor(n * (dz.start ?? 0) / 100));
+  const i1 = Math.min(n, Math.ceil(n * (dz.end ?? 100) / 100));
+  // 全区间：固定 0.2–6.0（历史极值都在这个带内，避免个别失真读数把轴拉爆）；
+  // 放大后：只按可见片段的分位缩放，细节才看得清
+  if ((dz.start ?? 0) <= 0.5 && (dz.end ?? 100) >= 99.5) {
+    ch.setOption({ yAxis: [{}, { min: 0.2, max: 6 }] });
+    return;
+  }
+  const seg = [];
+  for (let i = i0; i < i1; i++) {
+    const a = b.trin[i], c = b.trin10[i];
+    if (a != null && isFinite(a)) seg.push(+a);
+    if (c != null && isFinite(c)) seg.push(+c);
+  }
+  if (seg.length < 8) return;
+  seg.sort((x, y) => x - y);
+  const q = p => seg[Math.min(seg.length - 1, Math.max(0, Math.floor(p * (seg.length - 1))))];
+  let lo = Math.max(0.15, q(0.02));
+  let hi = Math.min(6, Math.max(q(0.92), 1.35));
+  const pad = Math.max(0.06, (hi - lo) * 0.08);
+  ch.setOption({ yAxis: [{}, { min: +Math.max(0.05, lo - pad).toFixed(2), max: +Math.min(6.6, hi + pad).toFixed(2) }] });
+}
+
 function renderBreadth() {
   const b = S.breadth;
   if (!b || !b.dates || !b.dates.length) {
@@ -652,27 +831,27 @@ function renderBreadth() {
     return;
   }
   if (!S.charts.breadth) S.charts.breadth = echarts.init($('#brChart'), null, { renderer: 'canvas' });
+  // 右轴随可见区间自适应（缩放只看某一段时，TRIN 的波动不会被全区间极值压平）
   const dates = b.dates;
   const trin = b.trin, trin10 = b.trin10, net = b.net || b.above.map(() => 0);
-  // 全市场口径的 TRIN 会跑到 2.5–4.0，右轴范围按实际数据伸缩
-  const tv = trin.filter(v => v !== null && v !== undefined).concat(trin10.filter(v => v !== null && v !== undefined));
-  const lo = tv.length ? Math.min(...tv) : 0.6, hi = tv.length ? Math.max(...tv) : 1.9;
-  const yMin = Math.max(0.2, Math.floor((lo - 0.1) * 10) / 10);
-  const yMax = Math.min(6, Math.ceil((hi + 0.1) * 10) / 10);
 
   S.charts.breadth.setOption({
     backgroundColor: 'transparent', animation: false,
-    grid: { left: 38, right: 52, top: 16, bottom: 18 },
+    grid: { left: 38, right: 52, top: 16, bottom: 26 },
     xAxis: { type: 'category', data: dates, boundaryGap: true, axisLine: axisCommon.axisLine, axisTick: { show: false },
       axisLabel: { color: '#717d90', fontSize: 10, hideOverlap: true, showMinLabel: false, formatter: v => v.slice(2) } },
+    dataZoom: [
+      { type: 'inside', xAxisIndex: 0, start: 0, end: 100, zoomOnMouseWheel: 'ctrl', moveOnMouseWheel: false },
+      { ...ZOOM_SLIDER, left: 38, right: 52, start: 0, end: 100 },
+    ],
     yAxis: [
       { min: -100, max: 100, position: 'left', ...axisCommon, splitNumber: 4,
         axisLabel: { color: 'rgba(18,185,129,.6)', fontSize: 9.5, margin: 6 } },
-      { min: yMin, max: yMax, position: 'right', ...axisCommon,
-        splitNumber: 4,
-        axisLabel: { color: '#717d90', fontSize: 10, formatter: v => Number(v).toFixed(1) } },
+      { scale: true, position: 'right', ...axisCommon,
+        splitNumber: 4, minInterval: 0.01,
+        axisLabel: { color: '#717d90', fontSize: 10, formatter: v => Number(v).toFixed(2) } },
     ],
-    tooltip: { trigger: 'axis', ...tooltipBox(), axisPointer: { type: 'line', lineStyle: { color: 'rgba(217,179,107,.35)' } },
+    tooltip: { trigger: 'axis', confine: true, ...tooltipBox(), axisPointer: { type: 'line', lineStyle: { color: 'rgba(217,179,107,.35)' } },
       formatter: p => {
         const i = (Array.isArray(p) ? p[0] : p).dataIndex;
         const tv = trin[i], t10 = trin10[i], nv = net[i];
@@ -699,6 +878,13 @@ function renderBreadth() {
       },
     ],
   }, { notMerge: true });
+  zoomCtl(S.charts.breadth, '#btnBrReset');
+  if (!S.charts.breadth.__fitBound) {
+    S.charts.breadth.__fitBound = true;
+    let t = 0;
+    S.charts.breadth.on('dataZoom', () => { clearTimeout(t); t = setTimeout(() => fitBreadthAxis(S.charts.breadth), 60); });
+  }
+  fitBreadthAxis(S.charts.breadth);
 
   const l = b.latest || {};
   const t = l.trin10 || l.trin;
@@ -740,8 +926,22 @@ const METRIC_TIPS = { ma: 'ind_ma', macd: 'ind_macd', rsi: 'ind_rsi', kdj: 'ind_
 
 function renderMetrics() {
   const sig = S.analysis.signals;
+  const STATE_NOTE = {
+    bull: '读数落在支持上行的区间', bear: '读数落在支持下行的区间',
+    warn: '读数进入需要警惕的区间', neutral: '多空信号都不明显',
+  };
+  sig.forEach(x => {
+    const base = TIPS[METRIC_TIPS[x.key]];
+    DYN_TIPS['mx_' + x.key] =
+      (base ? `<h4>${base.t}</h4><div>${base.b}</div>` : `<h4>${x.name}</h4><div></div>`) +
+      `<div class="t-note">
+        <div class="t-line"><span class="t-key">当前读数</span><span class="t-val" style="font-family:Bahnschrift">${x.value}</span></div>
+        <div class="t-line"><span class="t-key">当前状态</span><span class="t-val">${stateText(x.state)} · ${STATE_NOTE[x.state] || STATE_NOTE.neutral}</span></div>
+        <div class="t-line"><span class="t-key">配色</span><span class="t-val">红 偏多 / 绿 偏空 / 橙 警示 / 灰 中性，与 K 线涨跌一致</span></div>
+      </div>`;
+  });
   $('#metricsBody').innerHTML = sig.map(x => `
-    <div class="mrow" data-tip="${METRIC_TIPS[x.key] || ''}">
+    <div class="mrow" data-tipkey="mx_${x.key}">
       <div class="mrow-top">
         <span class="m-k">${x.name} <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 12v5"/></svg></span>
         <span class="m-v">${x.value}</span>
@@ -761,16 +961,29 @@ function renderAlerts() {
   const hits = rules.filter(r => r.current.triggered).length;
   $('#alertCount').textContent = `${hits} / ${rules.length} 触发`;
 
+  rules.forEach(r => {
+    const cur = r.current || {};
+    DYN_TIPS['al_' + r.id] = `<h4>${r.name}</h4><div>${r.desc || ''}</div>
+      <div class="t-note">
+        <div class="t-line"><span class="t-key">当前读数</span><span class="t-val">${cur.text || '—'}</span></div>
+        <div class="t-line"><span class="t-key">触发阈值</span><span class="t-val">${r.threshold === null ? '固定规则，无阈值' : `${r.threshold}${r.unit || ''}`}</span></div>
+        <div class="t-line"><span class="t-key">当前状态</span><span class="t-val">${cur.triggered ? '⚠ 已触发（整行变红）' : '未触发'}</span></div>
+        <div class="t-line"><span class="t-key">启用</span><span class="t-val">${r.enabled ? '启用中，参与统计' : '已停用，仅显示读数'}</span></div>
+      </div>`;
+  });
+
   $('#ruleList').innerHTML = rules.map(r => {
     const cur = r.current;
     const hit = cur && cur.triggered;
-    return `<div class="al-row ${hit ? 'hit' : ''}">
+    return `<div class="al-row ${hit ? 'hit' : ''}" data-tipkey="al_${r.id}">
       <div>
-        <div class="al-name"><span class="dot ${hit ? 'hit' : ''}"></span>${r.name}</div>
+        <div class="al-name"><span class="dot ${hit ? 'hit' : ''}"></span>${r.name}
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 12v5"/></svg>
+        </div>
         <div class="al-cur">${cur ? cur.text : '—'}${r.editable && r.threshold !== null ? ` · 阈值 ${r.threshold}${r.unit}` : ''}</div>
       </div>
       ${r.editable ? `<input class="al-thr" type="number" value="${r.threshold}" step="${r.unit === 'x' ? 0.1 : 1}" data-rule="${r.id}" data-tip="alert_thr">` : '<span></span>'}
-      <button class="switch ${r.enabled ? 'on' : ''}" data-toggle="${r.id}" title="启用/停用"></button>
+      <button class="switch ${r.enabled ? 'on' : ''}" data-toggle="${r.id}" data-tip="alert_switch"></button>
     </div>`;
   }).join('');
 
