@@ -11,10 +11,12 @@
 
 ## 启动
 
-双击 `启动 AlphaDesk.bat`，或在终端执行：
+- **Windows**：双击 `启动 AlphaDesk.bat`
+- **macOS**：双击 `启动 AlphaDesk.command`（首次可能要右键 → 打开，见下文「运行环境」）
+- 任意平台也可以在终端里跑：
 
 ```
-python main.py
+python main.py        # macOS / Linux 用 python3 main.py
 ```
 
 首次启动会在 `data/market.db` 建立本地行情库（已预置 2014 年至今的指数数据与
@@ -28,10 +30,10 @@ python main.py
 
 | 项目 | 要求 | 说明 |
 |---|---|---|
-| 操作系统 | Windows 10 / 11（64 位） | 主支持平台；窗口定位、`启动 AlphaDesk.bat` 都按 Windows 写 |
+| 操作系统 | Windows 10 / 11（64 位）或 macOS 12+ | Windows 双击 `启动 AlphaDesk.bat`；macOS 双击 `启动 AlphaDesk.command` |
 | Python | 3.9 及以上（本机实测 **3.13.16**） | 唯一硬依赖；用 f-string、`datetime.fromisoformat`，没有 3.10+ 专属语法 |
 | SQLite | Python 自带 `sqlite3` 模块（本机 3.53.1） | 行情库 `data/market.db`，无需单独安装 |
-| 浏览器 | Microsoft Edge（Chromium 内核） | 默认用 `msedge.exe --app` 无地址栏窗口；找不到 Edge 时退回系统默认浏览器标签页 |
+| 浏览器 | Chromium 系无地址栏窗口：Windows 用 Edge；macOS 用 Chrome / Edge / Brave / Chromium | 都找不到时退回系统默认浏览器标签页（内容一致，只是有地址栏） |
 | 屏幕分辨率 | ≥ 1280 × 760，建议 1920 × 1080 | 窗口按屏幕 **92%** 尺寸居中，低于 1280 宽会显拥挤 |
 | 磁盘 | 约 20 MB 起（现库 8.9 MB） | `market.db` 随每日追加缓慢增长，另加截图与前端资源 |
 | 网络 | 仅刷新数据时需外网，看图离线可用 | 需访问东财 / 腾讯 / 新浪 / CBOE / 美国财政部；出网用 80/443 |
@@ -65,8 +67,24 @@ set ALPHADESK_WEBVIEW=1      # 启动时才会走 pywebview
 20 秒级（详见 `系统设计与指标算法.md` 的并发策略与下文「说明」一节）。Edge `--app` 窗口观感
 接近原生客户端且不占 GIL，所以作为默认方案。
 
-**非 Windows 平台**：代码里的窗口逻辑会退化为 `webbrowser.open(url)`，服务与所有指标计算照常
-可用（`python main.py` 后手动开 `http://127.0.0.1:8765/`），但不会自动弹出应用窗口。
+**macOS 上怎么启动**
+
+1. 确认有 Python 3.9+：终端执行 `python3 --version`；没有就去 <https://www.python.org/downloads/macos/>
+   装一个（或 `brew install python`）。
+2. 在 Finder 里双击 `启动 AlphaDesk.command`。它会自己找 `python3`（优先 PATH，其次
+   `/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin`），起服务并弹出 Chrome/Edge 的应用窗口；
+   首次运行会补近 10 年行情，可能等 1–2 分钟。
+3. 关闭那个终端窗口或按 `Ctrl+C` 即停止服务。
+
+两个 macOS 小坑：
+
+- 如果双击没反应 / 提示「无法打开，因为无法验证开发者」，右键点这个文件选**打开**，
+  或在终端执行一次 `xattr -d com.apple.quarantine "启动 AlphaDesk.command"` 去掉隔离标记。
+- `启动 AlphaDesk.command` 需要可执行权限。如果它是从压缩包拷来的，执行一次
+  `chmod +x "启动 AlphaDesk.command"` 即可（仓库里已按 755 记录）。
+
+没装 Chrome / Edge 也能用：脚本会退回默认浏览器打开 `http://127.0.0.1:8765/`，
+界面与功能完全一致，只是多了浏览器地址栏。
 
 ## 功能
 
@@ -76,11 +94,10 @@ set ALPHADESK_WEBVIEW=1      # 启动时才会走 pywebview
   ATR、OBV、BIAS、年化波动率、250 日分位、回撤、量能比、动量
 - **综合评分**：趋势 24% / 动量 22% / 位置 14% / 波动 9% / 量能 6% / 跨资产 13% / **市场宽度 12%**，
   输出 0–100 分与五档结论；某个维度缺数据时按可用维度重新归一，不会拉低分数
-- **市场宽度 / TRIN（Arms）**：每个市场取核心指数为样本，按
-  `TRIN =（涨家数/跌家数）÷（涨量/跌量）` 计算阿姆斯指数（加 0.5 平滑，截断在 0.25–4.0），
-  另给 10 日均线、站上 MA20 的样本比例、20 日净广度与 AD 线；
-  A 股同时抓取**全市场真实涨跌家数**（约 5300 只）作为校验读数，卡片底部直接显示
-  「涨 1560 / 跌 3593 · ADR 0.434」这样的当日快照
+- **市场宽度 / TRIN（Arms）**：A 股 / 港股用**全市场逐股口径**（沪深约 5200 只自 2014 年、港股约 2600 只自 2016 年），
+  按 `TRIN =（涨家数/跌家数）÷（涨量/跌量）` 计算阿姆斯指数，另给 TRIN 10 日、ADR、站上 MA20 的样本比例、净广度与 AD 线；
+  美股拿不到逐股量能，退回 3 个核心指数样本并标注口径。卡片底部显示当日全市场家数
+  「涨 4871 / 跌 305 / 平 33 · ADR 15.97」
 - **跨资产环境**：12 条序列各自给最新值、20 日涨跌、与当前指数的 60 / 250 日收益相关性，
   并合成 0–100 的风险偏好读数（≥62 风险偏好 / 34–45 谨慎 / <34 避险），标注每条序列的数据日期与滞后天数
 - **跨资产联动图**：黄金、原油、铜、VIX、10Y 美债在同一坐标轴上归一化（起点 = 100）对照
@@ -158,7 +175,9 @@ python -m app.fullbreadth stats          # 查看覆盖区间与每日平均家�
 
 ```
 AlphaDesk/
-├─ main.py            启动入口（默认 Edge 应用窗口；设 ALPHADESK_WEBVIEW=1 可切 pywebview）
+├─ 启动 AlphaDesk.bat        Windows 启动器（双击）
+├─ 启动 AlphaDesk.command    macOS 启动器（双击，自动找 python3）
+├─ main.py            启动入口（Windows 开 Edge 应用窗口 / macOS 开 Chrome 应用窗口；设 ALPHADESK_WEBVIEW=1 可切 pywebview）
 ├─ server.py          本地 HTTP 服务 + JSON API
 ├─ app/
 │  ├─ registry.py     指数清单与预警规则默认值（15 条）

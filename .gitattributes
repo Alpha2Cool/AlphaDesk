@@ -1,0 +1,4 @@
+# 换行符策略：shell 脚本必须 LF（否则 macOS 会报 bad interpreter），bat 用 CRLF
+*.command text eol=lf
+*.sh      text eol=lf
+*.bat     text eol=crlf

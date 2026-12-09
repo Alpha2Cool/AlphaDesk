@@ -32,14 +32,34 @@ def warm():
     except Exception:
         pass
 
-def edge_app(url):
+# Chromium 系浏览器（macOS）的 app 模式：没有地址栏，观感接近原生客户端
+MAC_APPS = (
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+)
+
+
+def app_window(url):
+    """开一个无边框的应用窗口：Windows 走 Edge，macOS 走 Chrome/Edge。"""
+    w, h, sw, sh = screen_box()
+    if sys.platform == "darwin":
+        for exe in MAC_APPS:
+            if os.path.isfile(exe):
+                subprocess.Popen([exe, f"--app={url}", f"--window-size={w},{h}",
+                                  f"--window-position={max(0, (sw - w) // 2)},"
+                                  f"{max(0, (sh - h) // 2 - 20)}",
+                                  "--no-first-run", "--no-default-browser-check"])
+                return True
+        return False
+
     candidates = [
         os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
                      r"Microsoft\Edge\Application\msedge.exe"),
         os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"),
                      r"Microsoft\Edge\Application\msedge.exe"),
     ]
-    w, h, sw, sh = screen_box()
     for exe in candidates:
         if os.path.isfile(exe):
             subprocess.Popen([exe, f"--app={url}", f"--window-size={w},{h}",
@@ -102,6 +122,19 @@ def boot_background():
 
 
 def screen_box():
+    if sys.platform == "darwin":
+        try:
+            # Finder 的桌面窗口边界基本等于主屏分辨率（含菜单栏），比硬编码靠谱
+            out = subprocess.check_output(
+                ["osascript", "-e", 'tell application "Finder" to get bounds of window of desktop'],
+                timeout=8).decode("utf-8", "ignore")
+            nums = [int(float(x)) for x in out.strip().split(",")]
+            sw, sh = nums[2], nums[3]
+            if sw > 800 and sh > 600:
+                return int(sw * 0.93), int(sh * 0.92), sw, sh
+        except Exception:
+            pass
+        return 1500, 950, 1680, 1050
     try:
         import ctypes
         sw = ctypes.windll.user32.GetSystemMetrics(0)
@@ -164,11 +197,12 @@ def main():
         if start_embedded_window(url):
             return
 
-    if edge_app(url):
-        # 无边框式 Edge 应用窗口：没有浏览器地址栏，观感接近原生客户端，
-        # 且不会像 WebView2 那样把 Python 线程拖住。
+    if app_window(url):
+        # 无边框应用窗口（Windows Edge / macOS Chrome）：没有地址栏，观感接近原生客户端，
+        # 也不会像 WebView2 那样把 Python 线程拖住。
         while True:
             time.sleep(3600)
+    log("no chromium app window, fallback to default browser")
     webbrowser.open(url)
     while True:
         time.sleep(3600)
