@@ -12,6 +12,7 @@ from app import analysis, autoupdate, breadth, crossasset, feed, macro, registry
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 WEB_DIR = os.path.join(BASE_DIR, "web")
+REPORT_FILE = os.path.join(BASE_DIR, "reports", "simulation_report.html")
 _overview_cache = {"ts": 0, "data": None}
 _ov_lock = threading.Lock()
 refresh_state = {"running": False, "done": 0, "total": 0, "result": None,
@@ -159,6 +160,18 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/health":
                 return _json(self, {"ok": True, "uptime": int(time.time() - _started_at),
                                     "auto": autoupdate.STATE["enabled"]})
+            if p == "/report":
+                if not os.path.isfile(REPORT_FILE):
+                    return _json(self, {"error": "尚未生成回测报告，先运行 python sim_trade.py"}, 404)
+                with open(REPORT_FILE, "rb") as f:
+                    data = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if p.startswith("/api/"):
                 return _json(self, {"error": "unknown endpoint"}, 404)
             return self._static(p)

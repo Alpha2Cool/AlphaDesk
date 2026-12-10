@@ -114,6 +114,8 @@ set ALPHADESK_WEBVIEW=1      # 启动时才会走 pywebview
 - **可缩放宽图**：跨资产联动与市场宽度两张图支持 Ctrl + 滚轮、底部滑块或滑块拖选，只看某一小段；
   双击或点「重置缩放」还原，宽度右轴在全区间固定 0.2–6、放大时按可见区间自动伸缩
 - **可滚动布局**：中列为纵向滚动容器，图表卡片高度固定，向下滚动即可看到预测与跨资产面板
+- **模拟交易回测**：标题栏「模拟交易回测」按钮打开 T+1 回测报告（逐年 / 逐月收益、权益曲线、成交明细），
+  由 `python sim_trade.py` 生成，规则与费用按 A 股 / 港股 / 美股分别设定
 
 ## 跨资产数据源
 
@@ -176,14 +178,52 @@ python -m app.fullbreadth backfill HK    # 港股 2016 至今
 python -m app.fullbreadth stats          # 查看覆盖区间与每日平均家数
 ```
 
+## 模拟交易（T+1 回测）
+
+`sim_trade.py` 用本地库里的真实日线，按各市场**真实交易制度**逐日撮合，检验"指标 + 规则"本身能不能赚钱，
+而不是拿未来数据做曲线拟合。
+
+```bash
+python sim_trade.py                  # 近 7 年 + 近 4 年两个窗口，生成报告
+python sim_trade.py --windows 7      # 只跑近 7 年
+python sim_trade.py --windows 4 --capital 500000
+python sim_trade.py --json-only      # 只出 JSON / CSV，不渲染 HTML
+```
+
+Windows 双击 `模拟交易回测.bat`、macOS 双击 `模拟交易回测.command` 也能跑完直接用浏览器打开报告。
+
+**交易制度**（细节见报告与设计文档）：
+
+| 市场 | 制度 | 费用 | 说明 |
+|---|---|---|---|
+| A 股 | T+1，当日买入次日才能卖 | 佣金 0.025% 双边，ETF 免印花税 | 以跟踪指数的场内 ETF 为标的，不含最低 5 元佣金 |
+| 港股 | T+0 可当日回转，T+2 交收 | 佣金 0.03% + 印花税 0.1% 双边 + 征费 | 不含中央结算费 |
+| 美股 | T+0，T+1 交收（2024-05 起） | 零佣金，卖出 SEC 费 0.00278% | 不含 FINRA TAF |
+
+**无未来函数**：第 i 日收盘算信号，第 i+1 日开盘成交；A 股当天买入的止损会被 T+1 拒绝并顺延到下一个交易日开盘；
+`sim_trade.py` 每次都会做因果自检——把历史截断到第 i 日重算指标，与全量数据第 i 日逐项对比，
+报告顶部会显示「✔ 因果性自检」。
+
+**策略**：综合评分 ≥ 58 且站上 MA120 入场；评分 ≤ 50 或跌破 MA60×0.97 出场；
+另有 8×ATR14 跟踪止损、止损后冷静 2 日。满仓单标的，不做组合与仓位管理。
+
+**输出**：`reports/simulation_report.html`（汇总表、权益曲线、逐年/逐月热力图、最近成交），
+`data/sim/sim_7y.json`、`sim_4y.json` 与 `summary.csv` / `yearly.csv` / `monthly.csv` / `trades.csv`。
+报告里同时给出每个指数的「买入持有」基准，方便看超额与回撤差异。
+
+> 结果不构成收益承诺：趋势策略在单边牛市里会跑输买入持有（空仓期错过涨幅），
+> 在震荡市里会被止损反复打断；报告的价值是**同一套规则在所有市场、所有年份的稳定性**，而不是某一段的最优曲线。
+
 ## 目录
 
 ```
 AlphaDesk/
 ├─ 启动 AlphaDesk.bat        Windows 启动器（双击）
 ├─ 启动 AlphaDesk.command    macOS 启动器（双击，自动找 python3）
+├─ 模拟交易回测.bat           Windows 回测启动器（跑完自动开报告）
+├─ 模拟交易回测.command       macOS 回测启动器
 ├─ main.py            启动入口（Windows 开 Edge 应用窗口 / macOS 开 Chrome 应用窗口；设 ALPHADESK_WEBVIEW=1 可切 pywebview）
-├─ server.py          本地 HTTP 服务 + JSON API
+├─ server.py          本地 HTTP 服务 + JSON API（/report 输出回测报告）
 ├─ app/
 │  ├─ registry.py     指数清单与预警规则默认值（15 条）
 │  ├─ feed.py         指数日线抓取：东财主源 + 腾讯备用，增量追加
@@ -196,10 +236,13 @@ AlphaDesk/
 │  ├─ indicators.py   技术指标（纯 Python）
 │  ├─ forecast.py     多模型外推、跨资产回归与滚动回测
 │  ├─ alerts.py       预警规则引擎
-│  └─ analysis.py     图表数据、七维评分与研判组装
+│  ├─ analysis.py     图表数据、七维评分与研判组装
+│  └─ simtrade.py     模拟交易引擎（T+1/T+0、费用、滑点、止损、因果自检）
+├─ sim_trade.py       回测命令行：批量跑指数、出 CSV / HTML 报告
 ├─ web/               前端（index.html / css / js / 本地 echarts）
 ├─ docs/              界面预览图（preview.png / preview-scroll.png / preview-breadth.png）
-└─ data/              market.db、alerts.json、breadth.json、日志
+├─ reports/           回测报告（simulation_report.html）
+└─ data/              market.db、alerts.json、breadth.json、sim/、日志
 ```
 
 ## 说明
