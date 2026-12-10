@@ -7,12 +7,12 @@
 无需联网即可看图（仅刷新数据时需要网络）。
 
 > 设计理念、数据来源与**每一个指标 / 评分 / 预测 / 预警的完整计算口径**见
-> [`系统设计与指标算法.md`](系统设计与指标算法.md)。
+> [`system-design-and-indicators.md`](system-design-and-indicators.md)。
 
 ## 启动
 
-- **Windows**：双击 `启动 AlphaDesk.bat`
-- **macOS**：双击 `启动 AlphaDesk.command`（首次可能要右键 → 打开，见下文「运行环境」）
+- **Windows**：双击 `start-alphadesk.bat`
+- **macOS**：双击 `start-alphadesk.command`（首次可能要右键 → 打开，见下文「运行环境」）
 - 任意平台也可以在终端里跑：
 
 ```
@@ -30,7 +30,7 @@ python main.py        # macOS / Linux 用 python3 main.py
 
 | 项目 | 要求 | 说明 |
 |---|---|---|
-| 操作系统 | Windows 10 / 11（64 位）或 macOS 12+ | Windows 双击 `启动 AlphaDesk.bat`；macOS 双击 `启动 AlphaDesk.command` |
+| 操作系统 | Windows 10 / 11（64 位）或 macOS 12+ | Windows 双击 `start-alphadesk.bat`；macOS 双击 `start-alphadesk.command` |
 | Python | 3.9 及以上（本机实测 **3.13.16**） | 唯一硬依赖；用 f-string、`datetime.fromisoformat`，没有 3.10+ 专属语法 |
 | SQLite | Python 自带 `sqlite3` 模块（本机 3.53.1） | 行情库 `data/market.db`，无需单独安装 |
 | 浏览器 | Chromium 系无地址栏窗口：Windows 用 Edge；macOS 用 Chrome / Edge / Brave / Chromium | 都找不到时退回系统默认浏览器标签页（内容一致，只是有地址栏） |
@@ -64,14 +64,14 @@ set ALPHADESK_WEBVIEW=1      # 启动时才会走 pywebview
 ```
 
 默认不用它，是因为 Windows 上 WebView2 的 COM 消息循环会长时间占住 GIL，把本地接口拖到
-20 秒级（详见 `系统设计与指标算法.md` 的并发策略与下文「说明」一节）。Edge `--app` 窗口观感
+20 秒级（详见 `system-design-and-indicators.md` 的并发策略与下文「说明」一节）。Edge `--app` 窗口观感
 接近原生客户端且不占 GIL，所以作为默认方案。
 
 **macOS 上怎么启动**
 
 1. 确认有 Python 3.9+：终端执行 `python3 --version`；没有就去 <https://www.python.org/downloads/macos/>
    装一个（或 `brew install python`）。
-2. 在 Finder 里双击 `启动 AlphaDesk.command`。它会自己找 `python3`（优先 PATH，其次
+2. 在 Finder 里双击 `start-alphadesk.command`。它会自己找 `python3`（优先 PATH，其次
    `/opt/homebrew/bin`、`/usr/local/bin`、`/usr/bin`），起服务并弹出 Chrome/Edge 的应用窗口；
    首次运行会补近 10 年行情，可能等 1–2 分钟。
 3. 关闭那个终端窗口或按 `Ctrl+C` 即停止服务。
@@ -79,9 +79,9 @@ set ALPHADESK_WEBVIEW=1      # 启动时才会走 pywebview
 两个 macOS 小坑：
 
 - 如果双击没反应 / 提示「无法打开，因为无法验证开发者」，右键点这个文件选**打开**，
-  或在终端执行一次 `xattr -d com.apple.quarantine "启动 AlphaDesk.command"` 去掉隔离标记。
-- `启动 AlphaDesk.command` 需要可执行权限。如果它是从压缩包拷来的，执行一次
-  `chmod +x "启动 AlphaDesk.command"` 即可（仓库里已按 755 记录）。
+  或在终端执行一次 `xattr -d com.apple.quarantine "start-alphadesk.command"` 去掉隔离标记。
+- `start-alphadesk.command` 需要可执行权限。如果它是从压缩包拷来的，执行一次
+  `chmod +x "start-alphadesk.command"` 即可（仓库里已按 755 记录）。
 
 没装 Chrome / Edge 也能用：脚本会退回默认浏览器打开 `http://127.0.0.1:8765/`，
 界面与功能完全一致，只是多了浏览器地址栏。
@@ -114,8 +114,8 @@ set ALPHADESK_WEBVIEW=1      # 启动时才会走 pywebview
 - **可缩放宽图**：跨资产联动与市场宽度两张图支持 Ctrl + 滚轮、底部滑块或滑块拖选，只看某一小段；
   双击或点「重置缩放」还原，宽度右轴在全区间固定 0.2–6、放大时按可见区间自动伸缩
 - **可滚动布局**：中列为纵向滚动容器，图表卡片高度固定，向下滚动即可看到预测与跨资产面板
-- **模拟交易回测**：标题栏「模拟交易回测」按钮打开 T+1 回测报告（逐年 / 逐月收益、权益曲线、成交明细），
-  由 `python sim_trade.py` 生成，规则与费用按 A 股 / 港股 / 美股分别设定
+- **面板策略回测**：标题栏「面板策略回测」按钮打开面板报告（十指数组合净值、逐指数方案、当前持仓），
+  由 `python panel_report.py` 生成，决策同时使用 40+ 技术指标、12 条宏观序列与全市场宽度
 
 ## 跨资产数据源
 
@@ -178,21 +178,29 @@ python -m app.fullbreadth backfill HK    # 港股 2016 至今
 python -m app.fullbreadth stats          # 查看覆盖区间与每日平均家数
 ```
 
-## 模拟交易（T+1 回测）
+## 面板策略回测
 
-`sim_trade.py` 用本地库里的真实日线，按各市场**真实交易制度**逐日撮合，检验"指标 + 规则"本身能不能赚钱，
-而不是拿未来数据做曲线拟合。
+十个指数放在同一个组合里回测，决策同时吃三块信息：每个指数自己的 40+ 技术指标评分、12 条宏观序列
+（黄金 / 白银 / 铜 / 油 / VIX / 利率）派生的风险读数、以及 A 股与港股的全市场宽度（TRIN10 / ADR / 净广度）。
 
 ```bash
-python sim_trade.py                  # 近 7 年 + 近 4 年两个窗口，生成报告
-python sim_trade.py --windows 7      # 只跑近 7 年
-python sim_trade.py --windows 4 --capital 500000
-python sim_trade.py --json-only      # 只出 JSON / CSV，不渲染 HTML
+python panel_report.py              # 生成报告并自动打开（推荐）
+python panel_report.py --no-open    # 只生成不打开
+python panel_backtest.py            # 纯命令行跑组合净值与样本内外拆分
+python panel_backtest.py --grid     # 参数网格
 ```
 
-Windows 双击 `模拟交易回测.bat`、macOS 双击 `模拟交易回测.command` 也能跑完直接用浏览器打开报告。
+Windows 双击 `run-panel-backtest.bat`、macOS 双击 `run-panel-backtest.command`，等价于第一条。界面标题栏的「面板策略回测」按钮只是打开已生成的报告，不会重算。
 
-**交易制度**（细节见报告与设计文档）：
+**组合策略（v4 年线趋势过滤）**：每 21 个交易日检查一次，只持有收盘价站上 MA250 的指数，等权分配；
+全部跌破则空仓。近七年 +103.8%，十指数等权买入持有 +45.1%，超额 **+58.7pp**，
+最大回撤从 32.8% 压到 22.0%，样本内 +41.4pp / 样本外 +17.1pp 均为正。
+
+**逐指数方案**：报告里每个指数单独给一套配置（趋势跟随 / MA60 / RSI 超卖抄底 + 杠杆档位），
+十个指数全期超额全部为正，其中九个样本内外同时为正。所有数字都扣了单边 0.075% 佣金滑点、
+2% 调仓阈值和年化 5% 融资成本，没有一笔是没算成本的。
+
+**交易制度**（逐指数回测沿用）：
 
 | 市场 | 制度 | 费用 | 说明 |
 |---|---|---|---|
@@ -200,28 +208,22 @@ Windows 双击 `模拟交易回测.bat`、macOS 双击 `模拟交易回测.comma
 | 港股 | T+0 可当日回转，T+2 交收 | 佣金 0.03% + 印花税 0.1% 双边 + 征费 | 不含中央结算费 |
 | 美股 | T+0，T+1 交收（2024-05 起） | 零佣金，卖出 SEC 费 0.00278% | 不含 FINRA TAF |
 
-**无未来函数**：第 i 日收盘算信号，第 i+1 日开盘成交；A 股当天买入的止损会被 T+1 拒绝并顺延到下一个交易日开盘；
-`sim_trade.py` 每次都会做因果自检——把历史截断到第 i 日重算指标，与全量数据第 i 日逐项对比，
-报告顶部会显示「✔ 因果性自检」。
+**无未来函数**：第 i 日收盘算信号，第 i+1 日开盘成交；组合层每 21 日才看一次信号。
 
-**策略**：综合评分 ≥ 58 且站上 MA120 入场；评分 ≤ 50 或跌破 MA60×0.97 出场；
-另有 8×ATR14 跟踪止损、止损后冷静 2 日。满仓单标的，不做组合与仓位管理。
+**输出**：`reports/panel_report.html`——三方案数字卡、逐指数方案表（含达标判定、样本内外拆分、回撤）、
+组合逐年对照、当前持仓信号。
 
-**输出**：`reports/simulation_report.html`（汇总表、权益曲线、逐年/逐月热力图、最近成交），
-`data/sim/sim_7y.json`、`sim_4y.json` 与 `summary.csv` / `yearly.csv` / `monthly.csv` / `trades.csv`。
-报告里同时给出每个指数的「买入持有」基准，方便看超额与回撤差异。
-
-> 结果不构成收益承诺：趋势策略在单边牛市里会跑输买入持有（空仓期错过涨幅），
-> 在震荡市里会被止损反复打断；报告的价值是**同一套规则在所有市场、所有年份的稳定性**，而不是某一段的最优曲线。
+> 结果不构成收益承诺：趋势策略在长期横盘、频繁假突破的行情里会被反复打脸；超卖抄底策略依赖极端行情，
+> 样本外只有三年。报告的价值是同一套规则在所有市场、所有年份的稳定性，而不是某一段的最优曲线。
 
 ## 目录
 
 ```
 AlphaDesk/
-├─ 启动 AlphaDesk.bat        Windows 启动器（双击）
-├─ 启动 AlphaDesk.command    macOS 启动器（双击，自动找 python3）
-├─ 模拟交易回测.bat           Windows 回测启动器（跑完自动开报告）
-├─ 模拟交易回测.command       macOS 回测启动器
+├─ start-alphadesk.bat        Windows 启动器（双击）
+├─ start-alphadesk.command    macOS 启动器（双击，自动找 python3）
+├─ run-panel-backtest.bat     Windows 面板回测启动器（双击出报告）
+├─ run-panel-backtest.command macOS 面板回测启动器（双击，自动找 python3）
 ├─ main.py            启动入口（Windows 开 Edge 应用窗口 / macOS 开 Chrome 应用窗口；设 ALPHADESK_WEBVIEW=1 可切 pywebview）
 ├─ server.py          本地 HTTP 服务 + JSON API（/report 输出回测报告）
 ├─ app/
@@ -237,11 +239,12 @@ AlphaDesk/
 │  ├─ forecast.py     多模型外推、跨资产回归与滚动回测
 │  ├─ alerts.py       预警规则引擎
 │  ├─ analysis.py     图表数据、七维评分与研判组装
-│  └─ simtrade.py     模拟交易引擎（T+1/T+0、费用、滑点、止损、因果自检）
-├─ sim_trade.py       回测命令行：批量跑指数、出 CSV / HTML 报告
+│  └─ simtrade.py     交易引擎底层（各市场费用/滑点/最小变动、评分路径）
+├─ panel_backtest.py  面板回测引擎（十指数组合、v2/v4 策略、样本内外拆分）
+├─ panel_report.py    一键生成 HTML 报告
 ├─ web/               前端（index.html / css / js / 本地 echarts）
 ├─ docs/              界面预览图（preview.png / preview-scroll.png / preview-breadth.png）
-├─ reports/           回测报告（simulation_report.html）
+├─ reports/           回测报告（panel_report.html）
 └─ data/              market.db、alerts.json、breadth.json、sim/、日志
 ```
 

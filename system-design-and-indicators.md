@@ -41,7 +41,7 @@
 
 ## 二、系统架构
 
-**运行环境**：Windows 10/11 或 macOS 12+，Python 3.9 及以上（实测 3.13.16），**零第三方依赖**（仅标准库 `urllib` / `http.server` / `sqlite3` / `threading` / `math` / `statistics` / `bisect` / `ctypes`），前端 ECharts 5.6.0 已本地化到 `web/vendor/`；窗口按平台走：Windows 用 `msedge.exe --app`，macOS 用 Chrome / Edge / Brave / Chromium 的 `--app`（同样无地址栏），都没有则退回默认浏览器；pywebview 仅在 `ALPHADESK_WEBVIEW=1` 时启用。启动入口：Windows `启动 AlphaDesk.bat`、macOS `启动 AlphaDesk.command`。完整清单（端口、屏幕、磁盘、网络端点、可选依赖）见 `README.md` 的「运行环境」一节。
+**运行环境**：Windows 10/11 或 macOS 12+，Python 3.9 及以上（实测 3.13.16），**零第三方依赖**（仅标准库 `urllib` / `http.server` / `sqlite3` / `threading` / `math` / `statistics` / `bisect` / `ctypes`），前端 ECharts 5.6.0 已本地化到 `web/vendor/`；窗口按平台走：Windows 用 `msedge.exe --app`，macOS 用 Chrome / Edge / Brave / Chromium 的 `--app`（同样无地址栏），都没有则退回默认浏览器；pywebview 仅在 `ALPHADESK_WEBVIEW=1` 时启用。启动入口：Windows `start-alphadesk.bat`、macOS `start-alphadesk.command`。完整清单（端口、屏幕、磁盘、网络端点、可选依赖）见 `README.md` 的「运行环境」一节。
 
 ```
 main.py            启动入口：初始化库 → 起 HTTP 服务 → 开窗口 → 后台补数据
@@ -538,7 +538,7 @@ $disp$ 为各模型终点预测的标准差——模型越一致，置信度越�
 
 ---
 
-## 十三、模拟交易（T+1 / T+0 逐日回测）
+## 十三、回测引擎（T+1 / T+0 逐日撮合）
 
 ### 13.1 目标
 
